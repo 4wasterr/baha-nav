@@ -10,7 +10,7 @@
     overflow-x: clip;
     background: radial-gradient(
         circle at 50% 35%,
-        #ffffff 0%,
+        var(--bg-canvas-center) 0%,
         var(--bg-canvas) 58%,
         var(--bg-canvas-edge) 100%
       );
@@ -61,7 +61,7 @@
     position: absolute;
     inline-size: 18px;
     block-size: 18px;
-    border: 1px solid rgb(20 23 26 / 0.14);
+    border: 1px solid var(--border-hairline);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -71,7 +71,7 @@
       inline-size: 2px;
       block-size: 2px;
       border-radius: 50%;
-      background: rgb(20 23 26 / 0.4);
+      background: var(--ink-subtle);
     }
 
     &.node-top-left {
@@ -101,7 +101,7 @@
     &::after {
       content: '';
       position: absolute;
-      background: rgb(20 23 26 / 0.18);
+      background: var(--border-hairline);
     }
 
     &::before {
@@ -138,10 +138,10 @@
     transform-origin: center bottom;
     background-image: linear-gradient(
         to right,
-        rgb(20 23 26 / 0.04) 1px,
+        var(--border-grid) 1px,
         transparent 1px
       ),
-      linear-gradient(to bottom, rgb(20 23 26 / 0.04) 1px, transparent 1px);
+      linear-gradient(to bottom, var(--border-grid) 1px, transparent 1px);
     background-size: 64px 64px;
     mask-image: radial-gradient(
       ellipse 65% 65% at 50% 75%,
@@ -162,7 +162,7 @@
   .spatial-radar-ring {
     position: absolute;
     border-radius: 50%;
-    border: 1px solid rgb(20 23 26 / 0.065);
+    border: 1px solid var(--border-hairline);
     opacity: 0.55;
 
     @media (prefers-reduced-motion: no-preference) {
@@ -294,6 +294,29 @@
     flex-wrap: wrap;
   }
 
+  .hud-sos-btn {
+    cursor: pointer;
+    border-color: color-mix(in oklab, var(--signal-danger) 55%, transparent);
+    color: var(--signal-danger);
+    background: color-mix(in oklab, var(--signal-danger) 10%, var(--surface-solid));
+    font-weight: 600;
+    transition: background-color 0.16s ease, border-color 0.16s ease;
+
+    & .hud-pill-icon {
+      color: var(--signal-danger);
+    }
+
+    &:hover:not(:disabled) {
+      background: var(--signal-danger);
+      border-color: var(--signal-danger);
+      color: #ffffff;
+
+      & .hud-pill-icon {
+        color: #ffffff;
+      }
+    }
+  }
+
   /* ------------------------------------------------------------------------
      Delicate Corner L-Brackets (4 FALLS / Aerospace FUI Signature)
      ------------------------------------------------------------------------ */
@@ -306,29 +329,29 @@
     &.top-left {
       inset-block-start: 0;
       inset-inline-start: 0;
-      border-block-start: 1.5px solid rgb(20 23 26 / 0.45);
-      border-inline-start: 1.5px solid rgb(20 23 26 / 0.45);
+      border-block-start: 1.5px solid var(--border-hover);
+      border-inline-start: 1.5px solid var(--border-hover);
     }
 
     &.top-right {
       inset-block-start: 0;
       inset-inline-end: 0;
-      border-block-start: 1.5px solid rgb(20 23 26 / 0.45);
-      border-inline-end: 1.5px solid rgb(20 23 26 / 0.45);
+      border-block-start: 1.5px solid var(--border-hover);
+      border-inline-end: 1.5px solid var(--border-hover);
     }
 
     &.bottom-left {
       inset-block-end: 0;
       inset-inline-start: 0;
-      border-block-end: 1.5px solid rgb(20 23 26 / 0.45);
-      border-inline-start: 1.5px solid rgb(20 23 26 / 0.45);
+      border-block-end: 1.5px solid var(--border-hover);
+      border-inline-start: 1.5px solid var(--border-hover);
     }
 
     &.bottom-right {
       inset-block-end: 0;
       inset-inline-end: 0;
-      border-block-end: 1.5px solid rgb(20 23 26 / 0.45);
-      border-inline-end: 1.5px solid rgb(20 23 26 / 0.45);
+      border-block-end: 1.5px solid var(--border-hover);
+      border-inline-end: 1.5px solid var(--border-hover);
     }
   }
 
@@ -1107,12 +1130,12 @@
     }
 
     &::backdrop {
-      background-color: rgb(244 245 247 / 0.76);
+      background-color: var(--backdrop-veil);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
 
       @starting-style {
-        background-color: rgb(244 245 247 / 0);
+        background-color: transparent;
         backdrop-filter: blur(0px);
         -webkit-backdrop-filter: blur(0px);
       }

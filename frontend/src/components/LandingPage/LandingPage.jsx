@@ -3,12 +3,18 @@ import RainCanvas from './RainCanvas'
 import VehiclePopupDialog from './VehiclePopupDialog'
 import VehicleIcon, { SpatialUiIcon } from './VehicleIcon'
 import { VEHICLE_CATEGORIES } from './vehicleData'
+import { t } from '../../i18n/translations'
 import './LandingPage.css'
 
 export default function LandingPage({
   initialConfirmedVehicle = null,
   route = null,
   onOpenRouteDialog,
+  lang = 'en',
+  onToggleLang,
+  resolvedTheme = 'light',
+  onToggleTheme,
+  onOpenSos,
   showVehicleChoices: controlledShowChoices,
   onToggleVehicleChoices,
   isRainPaused: controlledRainPaused,
@@ -81,11 +87,13 @@ export default function LandingPage({
       if (transitions.length === 0) {
         panel.hidden = true
       } else {
-        Promise.allSettled(transitions.map((t) => t.finished)).then(() => {
-          if (!panel.classList.contains('is-expanded')) {
-            panel.hidden = true
+        Promise.allSettled(transitions.map((tItem) => tItem.finished)).then(
+          () => {
+            if (!panel.classList.contains('is-expanded')) {
+              panel.hidden = true
+            }
           }
-        })
+        )
       }
     }
 
@@ -179,18 +187,51 @@ export default function LandingPage({
             <span className="hud-brand-divider" aria-hidden="true">
               /
             </span>
-            <span className="hud-online-capsule">01 · Online</span>
+            <span className="hud-online-capsule">
+              {t(lang, 'brandStatus')}
+            </span>
           </div>
 
           <div className="hud-telemetry-pills">
             <div className="hud-pill weather-pill">
               <SpatialUiIcon name="rainCloud" className="hud-pill-icon" />
-              <span>Precipitation · Heavy</span>
+              <span>{t(lang, 'precipitationHeavy')}</span>
             </div>
             <div className="hud-pill sensor-pill">
               <SpatialUiIcon name="radar" className="hud-pill-icon" />
-              <span>Telemetry · Live</span>
+              <span>{t(lang, 'telemetryLive')}</span>
             </div>
+
+            {onToggleLang && (
+              <button
+                type="button"
+                className="hud-pill hud-motion-btn hud-lang-btn"
+                onClick={onToggleLang}
+                aria-label="Toggle language between English and Filipino"
+              >
+                <SpatialUiIcon name="globe" className="hud-pill-icon" />
+                <span>{lang === 'en' ? 'EN | FIL' : 'FIL | EN'}</span>
+              </button>
+            )}
+
+            {onToggleTheme && (
+              <button
+                type="button"
+                className="hud-pill hud-motion-btn hud-theme-btn"
+                onClick={onToggleTheme}
+              >
+                <SpatialUiIcon
+                  name={resolvedTheme === 'dark' ? 'sun' : 'moon'}
+                  className="hud-pill-icon"
+                />
+                <span>
+                  {resolvedTheme === 'dark'
+                    ? t(lang, 'dayLight')
+                    : t(lang, 'nightStorm')}
+                </span>
+              </button>
+            )}
+
             <button
               type="button"
               className="hud-pill hud-motion-btn"
@@ -200,25 +241,36 @@ export default function LandingPage({
                 name={isRainPaused ? 'play' : 'pause'}
                 className="hud-pill-icon"
               />
-              <span>{isRainPaused ? 'Play Rain' : 'Pause Rain'}</span>
+              <span>
+                {isRainPaused ? t(lang, 'playRain') : t(lang, 'pauseRain')}
+              </span>
             </button>
+
+            {onOpenSos && (
+              <button
+                type="button"
+                className="hud-pill hud-sos-btn"
+                onClick={onOpenSos}
+              >
+                <SpatialUiIcon name="phone" className="hud-pill-icon" />
+                <span>{t(lang, 'sosFullLabel')}</span>
+              </button>
+            )}
           </div>
         </header>
 
         {/* Main Center Minimalist Aerospace FUI Console */}
         <main className="spatial-center-stage">
           <section className="spatial-hero-console">
-            {/* Delicate Corner L-Bracket Accents */}
             <span className="fui-bracket top-left" aria-hidden="true" />
             <span className="fui-bracket top-right" aria-hidden="true" />
             <span className="fui-bracket bottom-left" aria-hidden="true" />
             <span className="fui-bracket bottom-right" aria-hidden="true" />
 
-            {/* Whisper-Thin Top Metadata Divider */}
             <div className="console-telemetry-strip">
               <span className="hero-spatial-badge">
                 <SpatialUiIcon name="waves" className="badge-wave-icon" />
-                <span>USER NAVIGATION PORTAL · REAL-TIME ADVISORY</span>
+                <span>{t(lang, 'portalKicker')}</span>
               </span>
               <span className="telemetry-node-code">PH-MNL-01</span>
             </div>
@@ -229,13 +281,13 @@ export default function LandingPage({
                 tabIndex={-1}
                 className="hero-spatial-title"
               >
-                Navigate Safely Through{' '}
-                <span className="title-gradient-highlight">Flooded Roads</span>
+                {t(lang, 'heroTitleLead')}{' '}
+                <span className="title-gradient-highlight">
+                  {t(lang, 'heroTitleHighlight')}
+                </span>
               </h1>
               <p className="hero-spatial-description">
-                Real-time spatial flood-depth mapping and passability
-                intelligence calibrated to your vehicle&apos;s ground clearance
-                and commuter corridor.
+                {t(lang, 'heroDesc')}
               </p>
 
               {/* Confirmed Route Summary Bar */}
@@ -247,7 +299,9 @@ export default function LandingPage({
                         name="locate"
                         className="route-bar-icon"
                       />
-                      <span className="route-stop-label">From:</span>
+                      <span className="route-stop-label">
+                        {t(lang, 'fromLabel')}
+                      </span>
                       <strong>{route.origin}</strong>
                     </span>
                     <span className="route-arrow-sep" aria-hidden="true">
@@ -261,7 +315,9 @@ export default function LandingPage({
                         name="mapPin"
                         className="route-bar-icon"
                       />
-                      <span className="route-stop-label">To:</span>
+                      <span className="route-stop-label">
+                        {t(lang, 'toLabel')}
+                      </span>
                       <strong>{route.destination}</strong>
                     </span>
                   </div>
@@ -273,7 +329,7 @@ export default function LandingPage({
                       onClick={onOpenRouteDialog}
                     >
                       <SpatialUiIcon name="edit" className="route-bar-icon" />
-                      <span>Edit Route</span>
+                      <span>{t(lang, 'editRoute')}</span>
                     </button>
                   )}
                 </div>
@@ -297,11 +353,16 @@ export default function LandingPage({
                     />
                   </span>
                   <span className="btn-text-group">
-                    <span className="btn-main-label">Select Your Vehicle</span>
+                    <span className="btn-main-label">
+                      {t(lang, 'selectVehicleTitle')}
+                    </span>
                     <span className="btn-sub-label">
                       {confirmedVehicle
-                        ? `Current: ${confirmedVehicle.name} (${confirmedVehicle.category})`
-                        : 'Private · Public Commuting · Emergency Ambulance'}
+                        ? t(lang, 'selectVehicleCurrent', {
+                            name: confirmedVehicle.name,
+                            category: confirmedVehicle.category,
+                          })
+                        : t(lang, 'selectVehiclePrompt')}
                     </span>
                   </span>
                   <span
@@ -326,10 +387,10 @@ export default function LandingPage({
                 <div className="choices-panel-inner">
                   <div className="choices-panel-header">
                     <span className="choices-step-tag">
-                      VEHICLE CLASSIFICATION
+                      {t(lang, 'classificationKicker')}
                     </span>
                     <span className="choices-instruction">
-                      Select a category below to calibrate flood clearance
+                      {t(lang, 'classificationInstruction')}
                     </span>
                   </div>
 
@@ -389,7 +450,9 @@ export default function LandingPage({
                             ))}
                             {category.vehicles.length > 4 && (
                               <span className="preview-chip more-chip">
-                                +{category.vehicles.length - 4} more
+                                {t(lang, 'moreCount', {
+                                  count: category.vehicles.length - 4,
+                                })}
                               </span>
                             )}
                           </div>
@@ -397,8 +460,8 @@ export default function LandingPage({
                           <div className="cat-card-action-bar">
                             <span>
                               {category.hasDialog
-                                ? 'Open Options'
-                                : 'Activate Priority'}
+                                ? t(lang, 'openOptions')
+                                : t(lang, 'activatePriority')}
                             </span>
                             <span className="action-arrow" aria-hidden="true">
                               <SpatialUiIcon
@@ -441,7 +504,9 @@ export default function LandingPage({
                         </span>
                       </div>
                       <h3 className="confirmed-vehicle-title">
-                        {confirmedVehicle.name} Profile Ready
+                        {t(lang, 'profileReady', {
+                          name: confirmedVehicle.name,
+                        })}
                       </h3>
                       <p className="confirmed-vehicle-desc">
                         {confirmedVehicle.description}
@@ -466,7 +531,7 @@ export default function LandingPage({
                           }
                         }}
                       >
-                        Change Type
+                        {t(lang, 'changeType')}
                       </button>
                     )}
                     <button
@@ -480,7 +545,11 @@ export default function LandingPage({
                         }
                       }}
                     >
-                      <span>Proceed with {confirmedVehicle.name}</span>
+                      <span>
+                        {t(lang, 'proceedWith', {
+                          name: confirmedVehicle.name,
+                        })}
+                      </span>
                       <SpatialUiIcon
                         name="arrowUpRight"
                         className="inline-arrow-icon"
@@ -496,15 +565,15 @@ export default function LandingPage({
         {/* Bottom Minimalist Clearance Legend */}
         <footer className="spatial-hud-footer">
           <div className="footer-depth-legend">
-            <span className="legend-title">Clearance Scale</span>
+            <span className="legend-title">{t(lang, 'clearanceScale')}</span>
             <span className="depth-chip safe">
-              <i aria-hidden="true" /> 0–15 cm Safe (Passable All)
+              <i aria-hidden="true" /> {t(lang, 'scaleSafe')}
             </span>
             <span className="depth-chip moderate">
-              <i aria-hidden="true" /> 15–45 cm Moderate (SUV / Jeep / Van)
+              <i aria-hidden="true" /> {t(lang, 'scaleModerate')}
             </span>
             <span className="depth-chip deep">
-              <i aria-hidden="true" /> 45–70 cm Deep (Pick-up / Bus / Truck / Emergency)
+              <i aria-hidden="true" /> {t(lang, 'scaleDeep')}
             </span>
           </div>
         </footer>

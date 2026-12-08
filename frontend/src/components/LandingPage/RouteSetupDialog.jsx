@@ -2,23 +2,37 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { SpatialUiIcon } from './VehicleIcon'
 import { STREET_FLOOD_DATA } from '../FloodLevels/streetFloodData'
 import {
+  reverseGeocodeCoords,
+  searchPlacesMetroManila,
+} from '../FloodLevels/detourRouting'
+import {
   closeTopLayer,
   isPointerOutsideDialog,
   supportsTopLayerExit,
 } from './dialogSupport'
+import { t } from '../../i18n/translations'
 import './RouteSetupDialog.css'
 
 export default function RouteSetupDialog({
   isOpen,
   initialRoute = null,
+  lang = 'en',
   onConfirmRoute,
   onClose,
 }) {
   const [step, setStep] = useState('input')
   const [origin, setOrigin] = useState(initialRoute?.origin ?? '')
+  const [originCoords, setOriginCoords] = useState(
+    initialRoute?.originCoords ?? null
+  )
   const [destination, setDestination] = useState(
     initialRoute?.destination ?? ''
   )
+  const [destCoords, setDestCoords] = useState(
+    initialRoute?.destinationCoords ?? null
+  )
+  const [originSuggestions, setOriginSuggestions] = useState([])
+  const [destSuggestions, setDestSuggestions] = useState([])
   const [originTouched, setOriginTouched] = useState(false)
   const [destTouched, setDestTouched] = useState(false)
   const [originError, setOriginError] = useState('')
@@ -33,6 +47,8 @@ export default function RouteSetupDialog({
   const onCloseRef = useRef(onClose)
   const initialRouteRef = useRef(initialRoute)
   const confirmedInSessionRef = useRef(false)
+  const originTimerRef = useRef(null)
+  const destTimerRef = useRef(null)
 
   const titleId = useId()
   const locationsListId = useId()
@@ -93,9 +109,13 @@ export default function RouteSetupDialog({
       setOriginError('')
       setDestError('')
       setGeoStatus('')
+      setOriginSuggestions([])
+      setDestSuggestions([])
       if (!confirmedInSessionRef.current) {
         setOrigin(initialRouteRef.current?.origin ?? '')
+        setOriginCoords(initialRouteRef.current?.originCoords ?? null)
         setDestination(initialRouteRef.current?.destination ?? '')
+        setDestCoords(initialRouteRef.current?.destinationCoords ?? null)
       }
       onCloseRef.current?.()
     }
@@ -142,13 +162,17 @@ export default function RouteSetupDialog({
       dialog.removeEventListener('close', handleClose)
       dialog.removeEventListener('cancel', handleCancel)
       cleanupLightDismiss?.()
+      clearTimeout(originTimerRef.current)
+      clearTimeout(destTimerRef.current)
     }
   }, [])
 
   const validateOrigin = (value) => {
     const trimmed = value.trim()
     if (!trimmed || trimmed.length < 2) {
-      return 'Please enter your current location (at least 2 characters).'
+      return lang === 'fil'
+        ? 'Ilagay ang kasalukuyang lokasyon (hindi bababa sa 2 letra).'
+        : 'Please enter your current location (at least 2 characters).'
     }
     return ''
   }
@@ -156,10 +180,14 @@ export default function RouteSetupDialog({
   const validateDestination = (value, currentOrigin) => {
     const trimmed = value.trim()
     if (!trimmed || trimmed.length < 2) {
-      return 'Please enter your destination (at least 2 characters).'
+      return lang === 'fil'
+        ? 'Ilagay ang destinasyon (hindi bababa sa 2 letra).'
+        : 'Please enter your destination (at least 2 characters).'
     }
     if (trimmed.toLowerCase() === currentOrigin.trim().toLowerCase()) {
-      return 'Destination must be different from your current location.'
+      return lang === 'fil'
+        ? 'Dapat iba ang destinasyon sa kasalukuyang lokasyon.'
+        : 'Destination must be different from your current location.'
     }
     return ''
   }
@@ -167,47 +195,93 @@ export default function RouteSetupDialog({
   const handleOriginChange = (e) => {
     const val = e.target.value
     setOrigin(val)
+    setOriginCoords(null)
     if (originError) {
       setOriginError(validateOrigin(val))
     }
     if (destError && destination.trim()) {
       setDestError(validateDestination(destination, val))
     }
+
+    clearTimeout(originTimerRef.current)
+    if (val.trim().length >= 2) {
+      originTimerRef.current = setTimeout(async () => {
+        const results = await searchPlacesMetroManila(val)
+        setOriginSuggestions(results)
+      }, 280)
+    } else {
+      setOriginSuggestions([])
+    }
   }
 
   const handleDestinationChange = (e) => {
     const val = e.target.value
     setDestination(val)
+    setDestCoords(null)
     if (destError) {
       setDestError(validateDestination(val, origin))
     }
+
+    clearTimeout(destTimerRef.current)
+    if (val.trim().length >= 2) {
+      destTimerRef.current = setTimeout(async () => {
+        const results = await searchPlacesMetroManila(val)
+        setDestSuggestions(results)
+      }, 280)
+    } else {
+      setDestSuggestions([])
+    }
+  }
+
+  const handlePickOriginSuggestion = (item) => {
+    setOrigin(item.label)
+    setOriginCoords({ lat: item.lat, lng: item.lng })
+    setOriginSuggestions([])
+    setOriginError('')
+  }
+
+  const handlePickDestSuggestion = (item) => {
+    setDestination(item.label)
+    setDestCoords({ lat: item.lat, lng: item.lng })
+    setDestSuggestions([])
+    setDestError('')
   }
 
   const handleUseGps = () => {
     if (!navigator.geolocation) {
-      setGeoStatus('GPS is not supported on this device. Please type your location.')
+      setGeoStatus(
+        lang === 'fil'
+          ? 'Hindi suportado ang GPS dito. I-type ang lokasyon.'
+          : 'GPS is not supported on this device. Please type your location.'
+      )
       return
     }
     setIsLocating(true)
     setGeoStatus('')
     navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const lat = position.coords.latitude.toFixed(4)
-        const lng = position.coords.longitude.toFixed(4)
-        const gpsText = `Current GPS (${lat}, ${lng})`
-        setOrigin(gpsText)
+      async (position) => {
+        const lat = position.coords.latitude
+        const lng = position.coords.longitude
+        const resolvedLabel = await reverseGeocodeCoords(lat, lng)
+        setOrigin(resolvedLabel)
+        setOriginCoords({ lat, lng })
+        setOriginSuggestions([])
         setOriginTouched(true)
         setOriginError('')
         setIsLocating(false)
-        setGeoStatus('Coordinates captured.')
+        setGeoStatus(
+          `GPS: ${lat.toFixed(4)}, ${lng.toFixed(4)}`
+        )
       },
       () => {
         setIsLocating(false)
         setGeoStatus(
-          'Location permission unavailable. Type your street or landmark instead.'
+          lang === 'fil'
+            ? 'Walang pahintulot sa GPS. I-type ang kalye o landmark.'
+            : 'Location permission unavailable. Type your street or landmark instead.'
         )
       },
-      { enableHighAccuracy: false, timeout: 6000 }
+      { enableHighAccuracy: false, timeout: 7000 }
     )
   }
 
@@ -230,6 +304,8 @@ export default function RouteSetupDialog({
       return
     }
 
+    setOriginSuggestions([])
+    setDestSuggestions([])
     setStep('confirm')
   }
 
@@ -251,7 +327,9 @@ export default function RouteSetupDialog({
     confirmedInSessionRef.current = true
     onConfirmRoute?.({
       origin: origin.trim(),
+      originCoords,
       destination: destination.trim(),
+      destinationCoords: destCoords,
     })
     requestClose()
   }
@@ -275,16 +353,15 @@ export default function RouteSetupDialog({
           <div className="spatial-modal-title-group">
             <span className="spatial-modal-kicker">
               <span className="kicker-dot" aria-hidden="true" />
-              ROUTE CALIBRATION · PH-MNL-01
+              {t(lang, 'routeSetupKicker')}
             </span>
             {step === 'input' ? (
               <>
                 <h1 id={titleId} className="spatial-modal-title">
-                  Where Are You Heading?
+                  {t(lang, 'routeStep1Title')}
                 </h1>
                 <p className="spatial-modal-subtitle">
-                  Enter your current location and destination before selecting a
-                  vehicle for flood-depth routing.
+                  {t(lang, 'routeStep1Sub')}
                 </p>
               </>
             ) : (
@@ -295,11 +372,10 @@ export default function RouteSetupDialog({
                   tabIndex={-1}
                   className="spatial-modal-title"
                 >
-                  Confirm Your Destination
+                  {t(lang, 'routeStep2Title')}
                 </h1>
                 <p className="spatial-modal-subtitle">
-                  Verify your starting point and destination below before
-                  proceeding to vehicle selection.
+                  {t(lang, 'routeStep2Sub')}
                 </p>
               </>
             )}
@@ -317,7 +393,6 @@ export default function RouteSetupDialog({
           )}
         </div>
 
-        {/* 2-Step Progress Tracker */}
         <nav aria-label="Route setup steps" className="route-progress-nav">
           <ol className="route-progress-list">
             <li
@@ -327,7 +402,7 @@ export default function RouteSetupDialog({
               aria-current={step === 'input' ? 'step' : undefined}
             >
               <span className="step-num">01</span>
-              <span>Enter Route</span>
+              <span>{t(lang, 'stepEnterRoute')}</span>
             </li>
             <li
               className={`route-progress-item ${
@@ -336,7 +411,7 @@ export default function RouteSetupDialog({
               aria-current={step === 'confirm' ? 'step' : undefined}
             >
               <span className="step-num">02</span>
-              <span>Confirm Destination</span>
+              <span>{t(lang, 'stepConfirmDest')}</span>
             </li>
           </ol>
         </nav>
@@ -357,7 +432,8 @@ export default function RouteSetupDialog({
             <div className="route-form-group">
               <div className="route-label-row">
                 <label htmlFor={originId} className="route-field-label">
-                  Current Location <span aria-hidden="true">*</span>
+                  {t(lang, 'currentLocationLabel')}{' '}
+                  <span aria-hidden="true">*</span>
                 </label>
                 <button
                   type="button"
@@ -366,11 +442,13 @@ export default function RouteSetupDialog({
                   disabled={isLocating}
                 >
                   <SpatialUiIcon name="locate" className="route-geo-icon" />
-                  <span>{isLocating ? 'Locating…' : 'Use GPS Coordinates'}</span>
+                  <span>
+                    {isLocating ? t(lang, 'locating') : t(lang, 'useGps')}
+                  </span>
                 </button>
               </div>
               <span id={originHintId} className="route-field-hint">
-                Where you are right now (street, barangay, or landmark).
+                {t(lang, 'originHint')}
               </span>
               <div className="route-input-wrap">
                 <SpatialUiIcon name="locate" className="route-input-icon" />
@@ -401,12 +479,27 @@ export default function RouteSetupDialog({
                       ? `${originHintId} ${originErrorId}`
                       : originHintId
                   }
-                  placeholder="e.g. Taft Ave, Manila"
+                  placeholder={t(lang, 'originPlaceholder')}
                   className={`route-text-input ${
                     originError ? 'has-error' : ''
                   }`}
                 />
               </div>
+              {originSuggestions.length > 0 && (
+                <div className="route-suggestions-box" role="list">
+                  {originSuggestions.map((item) => (
+                    <button
+                      key={`${item.label}-${item.lat}`}
+                      type="button"
+                      className="route-suggestion-item"
+                      onClick={() => handlePickOriginSuggestion(item)}
+                    >
+                      <span>{item.label}</span>
+                      <span className="suggestion-source">{item.source}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
               {geoStatus && (
                 <p className="route-geo-status" role="status">
                   {geoStatus}
@@ -422,11 +515,10 @@ export default function RouteSetupDialog({
 
             <div className="route-form-group">
               <label htmlFor={destId} className="route-field-label">
-                Destination <span aria-hidden="true">*</span>
+                {t(lang, 'destinationLabel')} <span aria-hidden="true">*</span>
               </label>
               <span id={destHintId} className="route-field-hint">
-                Where you are heading so we can check flooded roads along the
-                way.
+                {t(lang, 'destHint')}
               </span>
               <div className="route-input-wrap">
                 <SpatialUiIcon name="mapPin" className="route-input-icon" />
@@ -452,10 +544,25 @@ export default function RouteSetupDialog({
                   aria-describedby={
                     destError ? `${destHintId} ${destErrorId}` : destHintId
                   }
-                  placeholder="e.g. España Blvd, Manila"
+                  placeholder={t(lang, 'destPlaceholder')}
                   className={`route-text-input ${destError ? 'has-error' : ''}`}
                 />
               </div>
+              {destSuggestions.length > 0 && (
+                <div className="route-suggestions-box" role="list">
+                  {destSuggestions.map((item) => (
+                    <button
+                      key={`${item.label}-${item.lat}`}
+                      type="button"
+                      className="route-suggestion-item"
+                      onClick={() => handlePickDestSuggestion(item)}
+                    >
+                      <span>{item.label}</span>
+                      <span className="suggestion-source">{item.source}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
               {destError && (
                 <div id={destErrorId} className="route-error-msg">
                   <SpatialUiIcon name="alert" className="route-error-icon" />
@@ -471,11 +578,11 @@ export default function RouteSetupDialog({
                   className="spatial-btn-secondary"
                   onClick={requestClose}
                 >
-                  Cancel
+                  {t(lang, 'cancel')}
                 </button>
               )}
               <button type="submit" className="spatial-btn-confirm">
-                Review Destination
+                {t(lang, 'reviewDest')}
               </button>
             </div>
           </form>
@@ -490,7 +597,9 @@ export default function RouteSetupDialog({
                   <span className="stop-connector-line" />
                 </div>
                 <div className="stop-details">
-                  <span className="stop-kicker">Current Location · From</span>
+                  <span className="stop-kicker">
+                    {t(lang, 'confirmFromLabel')}
+                  </span>
                   <strong className="stop-value">{origin.trim()}</strong>
                 </div>
               </div>
@@ -502,15 +611,16 @@ export default function RouteSetupDialog({
                   </span>
                 </div>
                 <div className="stop-details">
-                  <span className="stop-kicker">Destination · To</span>
+                  <span className="stop-kicker">
+                    {t(lang, 'confirmToLabel')}
+                  </span>
                   <strong className="stop-value">{destination.trim()}</strong>
                 </div>
               </div>
             </div>
 
             <p className="route-confirm-question">
-              Is this destination correct? Confirm to proceed to vehicle
-              selection.
+              {t(lang, 'confirmQuestion')}
             </p>
 
             <div className="spatial-modal-footer route-modal-footer">
@@ -519,14 +629,14 @@ export default function RouteSetupDialog({
                 className="spatial-btn-secondary"
                 onClick={handleEditStep}
               >
-                Edit Location
+                {t(lang, 'editLocation')}
               </button>
               <button
                 type="button"
                 className="spatial-btn-confirm"
                 onClick={handleConfirmFinal}
               >
-                Yes, Proceed to Vehicles
+                {t(lang, 'confirmProceedVehicles')}
               </button>
             </div>
           </div>

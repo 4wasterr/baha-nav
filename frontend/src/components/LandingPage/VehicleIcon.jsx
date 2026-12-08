@@ -250,6 +250,119 @@ export function SpatialUiIcon({ name, className = 'spatial-ui-icon' }) {
           />
         </svg>
       )
+    case 'sun':
+      return (
+        <svg {...shared}>
+          <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="1.75" />
+          <path
+            d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+          />
+        </svg>
+      )
+    case 'moon':
+      return (
+        <svg {...shared}>
+          <path
+            d="M20.2 14.6A8.5 8.5 0 0 1 9.4 3.8a8.5 8.5 0 1 0 10.8 10.8Z"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )
+    case 'phone':
+      return (
+        <svg {...shared}>
+          <path
+            d="M6.8 4.2h3.1l1.4 3.6-1.9 1.6a12 12 0 0 0 5.2 5.2l1.6-1.9 3.6 1.4v3.1a1.8 1.8 0 0 1-1.9 1.8A14.5 14.5 0 0 1 5 6.1a1.8 1.8 0 0 1 1.8-1.9Z"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )
+    case 'map':
+      return (
+        <svg {...shared}>
+          <path
+            d="M3.5 6.2 9 4l6 2.2L20.5 4v13.8L15 20l-6-2.2L3.5 20V6.2Z"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          />
+          <path d="M9 4v13.8M15 6.2V20" stroke="currentColor" strokeWidth="1.5" />
+        </svg>
+      )
+    case 'list':
+      return (
+        <svg {...shared}>
+          <path
+            d="M8.5 7h11.5M8.5 12h11.5M8.5 17h11.5M4.5 7h.01M4.5 12h.01M4.5 17h.01"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+          />
+        </svg>
+      )
+    case 'hospital':
+      return (
+        <svg {...shared}>
+          <rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" strokeWidth="1.7" />
+          <path
+            d="M12 8.2v7.6M8.2 12h7.6"
+            stroke="var(--signal-emergency, #c81e1e)"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+          />
+        </svg>
+      )
+    case 'train':
+      return (
+        <svg {...shared}>
+          <rect x="6" y="4" width="12" height="13" rx="2.5" stroke="currentColor" strokeWidth="1.7" />
+          <path d="M6 11h12M9 17l-2 3M15 17l2 3" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+          <circle cx="9.2" cy="14" r="1" fill="currentColor" />
+          <circle cx="14.8" cy="14" r="1" fill="currentColor" />
+        </svg>
+      )
+    case 'copy':
+      return (
+        <svg {...shared}>
+          <rect x="9" y="9" width="10.5" height="10.5" rx="1.2" stroke="currentColor" strokeWidth="1.7" />
+          <path
+            d="M5.5 15H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5h8.5A1.5 1.5 0 0 1 15 5v.5"
+            stroke="currentColor"
+            strokeWidth="1.7"
+          />
+        </svg>
+      )
+    case 'globe':
+      return (
+        <svg {...shared}>
+          <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.7" />
+          <path
+            d="M3.8 12h16.4M12 3.5a13 13 0 0 1 0 17M12 3.5a13 13 0 0 0 0 17"
+            stroke="currentColor"
+            strokeWidth="1.5"
+          />
+        </svg>
+      )
+    case 'route':
+      return (
+        <svg {...shared}>
+          <circle cx="6.5" cy="17.5" r="2.2" stroke="currentColor" strokeWidth="1.7" />
+          <circle cx="17.5" cy="6.5" r="2.2" stroke="currentColor" strokeWidth="1.7" />
+          <path
+            d="M8.7 17.5h4.8a2.5 2.5 0 0 0 0-5h-3a2.5 2.5 0 0 1 0-5h4.8"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+          />
+        </svg>
+      )
     default:
       return null
   }

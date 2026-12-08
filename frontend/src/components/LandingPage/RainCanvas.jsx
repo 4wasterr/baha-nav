@@ -1,5 +1,14 @@
 import { useEffect, useRef } from 'react'
 
+function isDarkSchemeActive() {
+  if (typeof window === 'undefined') return false
+  const meta = document.querySelector('meta[name="color-scheme"]')
+  const content = meta?.getAttribute('content') || 'light dark'
+  if (content === 'dark') return true
+  if (content === 'light') return false
+  return window.matchMedia('(prefers-color-scheme: dark)').matches
+}
+
 export default function RainCanvas({ mouseOffset = { x: 0, y: 0 }, paused = false }) {
   const canvasRef = useRef(null)
   const mouseRef = useRef(mouseOffset)
@@ -15,10 +24,12 @@ export default function RainCanvas({ mouseOffset = { x: 0, y: 0 }, paused = fals
     if (!ctx) return
 
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const schemeQuery = window.matchMedia('(prefers-color-scheme: dark)')
 
     let animationFrameId = null
     let width = window.innerWidth
     let height = window.innerHeight
+    let darkMode = isDarkSchemeActive()
 
     const configureSize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
@@ -31,7 +42,6 @@ export default function RainCanvas({ mouseOffset = { x: 0, y: 0 }, paused = fals
 
     configureSize()
 
-    // Multi-layered whisper-light slate rain (depth layers: 0 = far, 1 = mid, 2 = near)
     const dropCount = Math.min(160, Math.floor((width * height) / 8400))
     const drops = Array.from({ length: dropCount }, () => createDrop(width, height, true))
     const ripples = []
@@ -66,9 +76,12 @@ export default function RainCanvas({ mouseOffset = { x: 0, y: 0 }, paused = fals
       })
     }
 
+    const inkRgb = () => (darkMode ? '226, 232, 240' : '20, 23, 26')
+
     const drawStaticFrame = () => {
       ctx.clearRect(0, 0, width, height)
       ctx.lineCap = 'round'
+      const rgb = inkRgb()
       for (let i = 0; i < drops.length; i++) {
         const d = drops[i]
         const grad = ctx.createLinearGradient(
@@ -77,9 +90,9 @@ export default function RainCanvas({ mouseOffset = { x: 0, y: 0 }, paused = fals
           d.x + d.speedX * 1.5,
           d.y + d.length
         )
-        grad.addColorStop(0, 'rgba(20, 23, 26, 0)')
-        grad.addColorStop(0.55, `rgba(20, 23, 26, ${d.alpha * 0.6})`)
-        grad.addColorStop(1, `rgba(20, 23, 26, ${d.alpha})`)
+        grad.addColorStop(0, `rgba(${rgb}, 0)`)
+        grad.addColorStop(0.55, `rgba(${rgb}, ${d.alpha * 0.6})`)
+        grad.addColorStop(1, `rgba(${rgb}, ${d.alpha})`)
 
         ctx.strokeStyle = grad
         ctx.lineWidth = d.thickness
@@ -94,6 +107,7 @@ export default function RainCanvas({ mouseOffset = { x: 0, y: 0 }, paused = fals
       ctx.clearRect(0, 0, width, height)
 
       const parallaxX = mouseRef.current.x * 8
+      const rgb = inkRgb()
 
       for (let i = ripples.length - 1; i >= 0; i--) {
         const r = ripples[i]
@@ -116,7 +130,7 @@ export default function RainCanvas({ mouseOffset = { x: 0, y: 0 }, paused = fals
           0,
           Math.PI * 2
         )
-        ctx.strokeStyle = `rgba(20, 23, 26, ${r.alpha})`
+        ctx.strokeStyle = `rgba(${rgb}, ${r.alpha})`
         ctx.lineWidth = 0.9
         ctx.stroke()
         ctx.restore()
@@ -135,9 +149,9 @@ export default function RainCanvas({ mouseOffset = { x: 0, y: 0 }, paused = fals
           drawX + d.speedX * 1.5,
           drawY + d.length
         )
-        grad.addColorStop(0, 'rgba(20, 23, 26, 0)')
-        grad.addColorStop(0.55, `rgba(20, 23, 26, ${d.alpha * 0.65})`)
-        grad.addColorStop(1, `rgba(20, 23, 26, ${d.alpha})`)
+        grad.addColorStop(0, `rgba(${rgb}, 0)`)
+        grad.addColorStop(0.55, `rgba(${rgb}, ${d.alpha * 0.65})`)
+        grad.addColorStop(1, `rgba(${rgb}, ${d.alpha})`)
 
         ctx.strokeStyle = grad
         ctx.lineWidth = d.thickness
@@ -163,11 +177,12 @@ export default function RainCanvas({ mouseOffset = { x: 0, y: 0 }, paused = fals
     }
 
     const syncLoop = () => {
+      darkMode = isDarkSchemeActive()
       if (animationFrameId !== null) {
         cancelAnimationFrame(animationFrameId)
         animationFrameId = null
       }
-      if (paused || motionQuery.matches) {
+      if (paused || motionQuery.matches || document.hidden) {
         drawStaticFrame()
       } else {
         render()
@@ -181,16 +196,38 @@ export default function RainCanvas({ mouseOffset = { x: 0, y: 0 }, paused = fals
       }
     }
 
+    const meta = document.querySelector('meta[name="color-scheme"]')
+    const metaObserver = meta
+      ? new MutationObserver(() => {
+          darkMode = isDarkSchemeActive()
+          if (paused || motionQuery.matches) {
+            drawStaticFrame()
+          }
+        })
+      : null
+
+    if (meta && metaObserver) {
+      metaObserver.observe(meta, {
+        attributes: true,
+        attributeFilter: ['content'],
+      })
+    }
+
     window.addEventListener('resize', handleResize)
+    document.addEventListener('visibilitychange', syncLoop)
     motionQuery.addEventListener('change', syncLoop)
+    schemeQuery.addEventListener('change', syncLoop)
     syncLoop()
 
     return () => {
       if (animationFrameId !== null) {
         cancelAnimationFrame(animationFrameId)
       }
+      metaObserver?.disconnect()
       window.removeEventListener('resize', handleResize)
+      document.removeEventListener('visibilitychange', syncLoop)
       motionQuery.removeEventListener('change', syncLoop)
+      schemeQuery.removeEventListener('change', syncLoop)
     }
   }, [paused])
 

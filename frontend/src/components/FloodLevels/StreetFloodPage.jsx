@@ -4,21 +4,25 @@ import VehicleIcon, { SpatialUiIcon } from '../LandingPage/VehicleIcon'
 import {
   STREET_FLOOD_DATA,
   cmToInches,
+  enrichCorridorWithGeo,
   evaluatePassability,
 } from './streetFloodData'
+import { computeFloodAwareRoute } from './detourRouting'
+import FloodMapPanel from './FloodMapPanel'
+import EmergencyDispatchPanel from './EmergencyDispatchPanel'
+import CommuterAdvisoryPanel from './CommuterAdvisoryPanel'
+import {
+  t,
+  translateDepthLabel,
+  translatePassability,
+  translateTrend,
+} from '../../i18n/translations'
 import './StreetFloodPage.css'
 
-const STATUS_OPTIONS = [
-  { value: 'all', label: 'All' },
-  { value: 'passable', label: 'Passable' },
-  { value: 'caution', label: 'Caution' },
-  { value: 'impassable', label: 'Impassable' },
-]
-
-const TREND_META = {
-  rising: { icon: 'trendUp', label: 'Rising' },
-  steady: { icon: 'trendFlat', label: 'Steady' },
-  subsiding: { icon: 'trendDown', label: 'Subsiding' },
+const TREND_ICON = {
+  rising: 'trendUp',
+  steady: 'trendFlat',
+  subsiding: 'trendDown',
 }
 
 const PASSABILITY_ICON = {
@@ -41,18 +45,29 @@ export default function StreetFloodPage({
   vehicle,
   route = null,
   onOpenRouteDialog,
+  lang = 'en',
+  onToggleLang,
+  resolvedTheme = 'light',
+  onToggleTheme,
+  onOpenSos,
   isRainPaused,
   onToggleRain,
   onBack,
   headingRef,
 }) {
-  const [floodRows, setFloodRows] = useState(STREET_FLOOD_DATA)
+  const [floodRows, setFloodRows] = useState(() =>
+    STREET_FLOOD_DATA.map(enrichCorridorWithGeo)
+  )
   const [dataSource, setDataSource] = useState('connecting')
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [areaFilter, setAreaFilter] = useState('all')
   const [sortBy, setSortBy] = useState('depth-desc')
+  const [viewMode, setViewMode] = useState('split')
+  const [routePlan, setRoutePlan] = useState(null)
+  const [focusedTarget, setFocusedTarget] = useState(null)
+  const [commuterOverride, setCommuterOverride] = useState(null)
   const [mouseOffset, setMouseOffset] = useState({ x: 0, y: 0 })
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
     typeof window !== 'undefined'
@@ -76,7 +91,7 @@ export default function StreetFloodPage({
       })
       .then((payload) => {
         if (Array.isArray(payload?.data) && payload.data.length > 0) {
-          setFloodRows(payload.data)
+          setFloodRows(payload.data.map(enrichCorridorWithGeo))
           setDataSource('live')
         } else {
           setDataSource('fallback')
@@ -91,6 +106,32 @@ export default function StreetFloodPage({
     return () => controller.abort()
   }, [])
 
+  useEffect(() => {
+    if (!route) return undefined
+    const controller = new AbortController()
+    let active = true
+
+    computeFloodAwareRoute({
+      route,
+      vehicle,
+      floodRows,
+      signal: controller.signal,
+    })
+      .then((plan) => {
+        if (active) setRoutePlan(plan)
+      })
+      .catch(() => {
+        if (active) setRoutePlan(null)
+      })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [route, vehicle, floodRows])
+
+  const activeRoutePlan = route ? routePlan : null
+
   const handleRefresh = async () => {
     setIsRefreshing(true)
     const baseUrl = import.meta.env.VITE_API_BASE_URL || ''
@@ -99,7 +140,7 @@ export default function StreetFloodPage({
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const payload = await res.json()
       if (Array.isArray(payload?.data) && payload.data.length > 0) {
-        setFloodRows(payload.data)
+        setFloodRows(payload.data.map(enrichCorridorWithGeo))
         setDataSource('live')
       }
     } catch {
@@ -142,12 +183,24 @@ export default function StreetFloodPage({
   }, [floodRows])
 
   const evaluatedRows = useMemo(() => {
-    return floodRows.map((row) => ({
-      ...row,
-      passability: evaluatePassability(row.waterDepthCm, vehicle.maxSafeCm),
-      onRoute: matchesRouteEndpoint(row, route),
-    }))
-  }, [floodRows, vehicle.maxSafeCm, route])
+    return floodRows.map((row) => {
+      const rawPass = evaluatePassability(row.waterDepthCm, vehicle.maxSafeCm)
+      const localizedPass = translatePassability(
+        lang,
+        rawPass,
+        row.waterDepthCm,
+        vehicle.maxSafeCm
+      )
+      const onRoute =
+        activeRoutePlan?.onRouteIds?.has(row.id) ||
+        matchesRouteEndpoint(row, route)
+      return {
+        ...row,
+        passability: localizedPass,
+        onRoute,
+      }
+    })
+  }, [floodRows, vehicle.maxSafeCm, route, lang, activeRoutePlan])
 
   const counts = useMemo(() => {
     return evaluatedRows.reduce(
@@ -191,6 +244,32 @@ export default function StreetFloodPage({
     setAreaFilter('all')
     setSortBy('depth-desc')
   }
+
+  const handleFocusCoords = (lat, lng, idKey) => {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
+    setViewMode((prev) => (prev === 'list' ? 'split' : prev))
+    setFocusedTarget({ lat, lng, key: `${idKey}-${Date.now()}` })
+  }
+
+  const statusOptions = [
+    { value: 'all', label: t(lang, 'filterAll') },
+    { value: 'passable', label: t(lang, 'filterPassable') },
+    { value: 'caution', label: t(lang, 'filterCaution') },
+    { value: 'impassable', label: t(lang, 'filterImpassable') },
+  ]
+
+  const viewModes = [
+    { value: 'split', label: t(lang, 'viewSplit'), icon: 'map' },
+    { value: 'map', label: t(lang, 'viewMap'), icon: 'globe' },
+    { value: 'list', label: t(lang, 'viewList'), icon: 'list' },
+  ]
+
+  const isEmergencyVehicle = vehicle.id === 'emergency-ambulance'
+  const isCommuterVehicle = vehicle.category === 'Public Commuting Vehicles'
+  const isCommuterOpen =
+    commuterOverride?.vehicleId === vehicle.id
+      ? commuterOverride.open
+      : isCommuterVehicle
 
   const vehicleThresholdPct = Math.min(
     100,
@@ -238,7 +317,7 @@ export default function StreetFloodPage({
               onClick={onBack}
             >
               <SpatialUiIcon name="arrowLeft" className="hud-pill-icon" />
-              <span>Change Vehicle</span>
+              <span>{t(lang, 'changeVehicle')}</span>
             </button>
 
             <div className="hud-brand-pill">
@@ -247,7 +326,9 @@ export default function StreetFloodPage({
               <span className="hud-brand-divider" aria-hidden="true">
                 /
               </span>
-              <span className="hud-online-capsule">02 · Street Levels</span>
+              <span className="hud-online-capsule">
+                {t(lang, 'brandFloodStatus')}
+              </span>
             </div>
           </div>
 
@@ -258,9 +339,41 @@ export default function StreetFloodPage({
                 className="hud-vehicle-svg"
               />
               <span>
-                {vehicle.name} · Max {vehicle.maxSafeCm} cm
+                {vehicle.name} ·{' '}
+                {t(lang, 'maxShort', { cm: vehicle.maxSafeCm })}
               </span>
             </div>
+
+            {onToggleLang && (
+              <button
+                type="button"
+                className="hud-pill hud-motion-btn"
+                onClick={onToggleLang}
+                aria-label="Toggle language between English and Filipino"
+              >
+                <SpatialUiIcon name="globe" className="hud-pill-icon" />
+                <span>{lang === 'en' ? 'EN | FIL' : 'FIL | EN'}</span>
+              </button>
+            )}
+
+            {onToggleTheme && (
+              <button
+                type="button"
+                className="hud-pill hud-motion-btn"
+                onClick={onToggleTheme}
+                aria-pressed={resolvedTheme === 'dark'}
+              >
+                <SpatialUiIcon
+                  name={resolvedTheme === 'dark' ? 'sun' : 'moon'}
+                  className="hud-pill-icon"
+                />
+                <span>
+                  {resolvedTheme === 'dark'
+                    ? t(lang, 'dayLight')
+                    : t(lang, 'nightStorm')}
+                </span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -271,8 +384,21 @@ export default function StreetFloodPage({
                 name={isRainPaused ? 'play' : 'pause'}
                 className="hud-pill-icon"
               />
-              <span>{isRainPaused ? 'Play Rain' : 'Pause Rain'}</span>
+              <span>
+                {isRainPaused ? t(lang, 'playRain') : t(lang, 'pauseRain')}
+              </span>
             </button>
+
+            {onOpenSos && (
+              <button
+                type="button"
+                className="hud-pill hud-sos-btn"
+                onClick={onOpenSos}
+              >
+                <SpatialUiIcon name="phone" className="hud-pill-icon" />
+                <span>{t(lang, 'sosFullLabel')}</span>
+              </button>
+            )}
           </div>
         </header>
 
@@ -286,18 +412,18 @@ export default function StreetFloodPage({
             <div className="console-telemetry-strip">
               <span className="hero-spatial-badge">
                 <SpatialUiIcon name="radar" className="badge-wave-icon" />
-                <span>LIVE STREET WATER LEVELS · VEHICLE CALIBRATED</span>
+                <span>{t(lang, 'floodStripTitle')}</span>
               </span>
               <div className="telemetry-strip-actions">
                 <span className={`telemetry-source-badge source-${dataSource}`}>
                   {dataSource === 'live'
-                    ? 'Live API'
+                    ? t(lang, 'liveApi')
                     : dataSource === 'connecting'
-                      ? 'Connecting…'
-                      : 'Offline · Sample Data'}
+                      ? t(lang, 'connectingApi')
+                      : t(lang, 'offlineSample')}
                 </span>
                 <span className="telemetry-node-code">
-                  {floodRows.length} CORRIDORS
+                  {t(lang, 'corridorsCount', { count: floodRows.length })}
                 </span>
                 <button
                   type="button"
@@ -305,7 +431,7 @@ export default function StreetFloodPage({
                   onClick={handleRefresh}
                   disabled={isRefreshing}
                 >
-                  {isRefreshing ? 'Syncing…' : 'Refresh'}
+                  {isRefreshing ? t(lang, 'syncing') : t(lang, 'refresh')}
                 </button>
               </div>
             </div>
@@ -318,12 +444,39 @@ export default function StreetFloodPage({
                     tabIndex={-1}
                     className="flood-page-title"
                   >
-                    Current Street Flood Levels
+                    {t(lang, 'floodPageTitle')}
                   </h1>
                   <p className="flood-page-subtitle">
-                    Live street water depth and passability calibrated for{' '}
-                    <strong>{vehicle.name}</strong> ({vehicle.clearance}).
+                    {t(lang, 'floodPageSub', {
+                      name: vehicle.name,
+                      clearance: vehicle.clearance,
+                    })}
                   </p>
+                </div>
+
+                {/* Map + List Split View Switch */}
+                <div
+                  className="view-mode-switch"
+                  role="group"
+                  aria-label="Layout view mode"
+                >
+                  {viewModes.map((mode) => (
+                    <button
+                      key={mode.value}
+                      type="button"
+                      aria-pressed={viewMode === mode.value}
+                      className={`view-mode-btn ${
+                        viewMode === mode.value ? 'is-selected' : ''
+                      }`}
+                      onClick={() => setViewMode(mode.value)}
+                    >
+                      <SpatialUiIcon
+                        name={mode.icon}
+                        className="view-mode-icon"
+                      />
+                      <span>{mode.label}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -331,7 +484,9 @@ export default function StreetFloodPage({
               {route && (
                 <div className="flood-route-banner">
                   <div className="flood-route-info">
-                    <span className="flood-route-kicker">Route</span>
+                    <span className="flood-route-kicker">
+                      {t(lang, 'routeLabel')}
+                    </span>
                     <span className="flood-route-path">
                       <SpatialUiIcon
                         name="locate"
@@ -357,51 +512,128 @@ export default function StreetFloodPage({
                       onClick={onOpenRouteDialog}
                     >
                       <SpatialUiIcon name="edit" className="route-bar-icon" />
-                      <span>Edit Route</span>
+                      <span>{t(lang, 'editRoute')}</span>
                     </button>
                   )}
+                </div>
+              )}
+
+              {/* Detour & Flood-Adjusted ETA Verdict Banner */}
+              {activeRoutePlan && (
+                <div
+                  className={`detour-verdict-banner status-${activeRoutePlan.status}`}
+                >
+                  <div className="detour-verdict-main">
+                    <div className="detour-kicker-row">
+                      <SpatialUiIcon
+                        name="route"
+                        className="detour-verdict-icon"
+                      />
+                      <span className="detour-kicker">
+                        {t(lang, 'detourHeader')}
+                      </span>
+                    </div>
+                    <strong className="detour-headline">
+                      {activeRoutePlan.status === 'blocked'
+                        ? t(lang, 'detourStatusBlocked', {
+                            cm: vehicle.maxSafeCm,
+                          })
+                        : activeRoutePlan.status === 'caution'
+                          ? t(lang, 'detourStatusCaution')
+                          : t(lang, 'detourStatusSafe', { name: vehicle.name })}
+                    </strong>
+
+                    {activeRoutePlan.bypass && (
+                      <p className="detour-bypass-summary">
+                        <strong>{t(lang, 'bypassSuggested')}</strong>{' '}
+                        {activeRoutePlan.bypass.name} —{' '}
+                        {activeRoutePlan.bypass.note}{' '}
+                        <span className="detour-avoided">
+                          (
+                          {t(lang, 'avoidingStreets', {
+                            streets:
+                              activeRoutePlan.bypass.avoidedStreets.join(', '),
+                          })}
+                          )
+                        </span>
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="detour-eta-chips">
+                    <span className="detour-eta-chip">
+                      {t(lang, 'directEta', {
+                        mins: activeRoutePlan.directEtaMins,
+                        km: activeRoutePlan.directKm,
+                      })}
+                    </span>
+                    {activeRoutePlan.bypass && (
+                      <span className="detour-eta-chip chip-bypass">
+                        {t(lang, 'bypassEta', {
+                          mins: activeRoutePlan.bypass.etaMins,
+                          km: activeRoutePlan.bypass.totalKm,
+                        })}
+                      </span>
+                    )}
+                  </div>
                 </div>
               )}
 
               {/* 4 Summary KPI Cards */}
               <div className="flood-kpi-grid">
                 <div className="flood-kpi-card">
-                  <span className="kpi-kicker">01 · Active Vehicle</span>
+                  <span className="kpi-kicker">{t(lang, 'kpiVehicle')}</span>
                   <strong className="kpi-value kpi-vehicle-name">
                     {vehicle.name}
                   </strong>
                   <span className="kpi-meta">
-                    Max Safe: {vehicle.maxSafeCm} cm (
-                    {cmToInches(vehicle.maxSafeCm)}&quot;)
+                    {t(lang, 'kpiMaxSafe', {
+                      cm: vehicle.maxSafeCm,
+                      inches: cmToInches(vehicle.maxSafeCm),
+                    })}
                   </span>
                 </div>
 
                 <div className="flood-kpi-card kpi-passable">
-                  <span className="kpi-kicker">02 · Passable</span>
+                  <span className="kpi-kicker">{t(lang, 'kpiPassable')}</span>
                   <strong className="kpi-value">{counts.passable}</strong>
-                  <span className="kpi-meta">Streets within safe clearance</span>
+                  <span className="kpi-meta">{t(lang, 'kpiPassableSub')}</span>
                 </div>
 
                 <div className="flood-kpi-card kpi-caution">
-                  <span className="kpi-kicker">03 · Caution</span>
+                  <span className="kpi-kicker">{t(lang, 'kpiCaution')}</span>
                   <strong className="kpi-value">{counts.caution}</strong>
-                  <span className="kpi-meta">Streets near clearance limit</span>
+                  <span className="kpi-meta">{t(lang, 'kpiCautionSub')}</span>
                 </div>
 
                 <div className="flood-kpi-card kpi-impassable">
-                  <span className="kpi-kicker">04 · Impassable</span>
+                  <span className="kpi-kicker">
+                    {t(lang, 'kpiImpassable')}
+                  </span>
                   <strong className="kpi-value">{counts.impassable}</strong>
                   <span className="kpi-meta">
-                    Exceeds {vehicle.maxSafeCm} cm limit
+                    {t(lang, 'kpiImpassableSub', { cm: vehicle.maxSafeCm })}
                   </span>
                 </div>
               </div>
+
+              {/* Dedicated Emergency Ambulance Ingress Panel */}
+              {isEmergencyVehicle && (
+                <EmergencyDispatchPanel
+                  floodRows={floodRows}
+                  vehicle={vehicle}
+                  lang={lang}
+                  onLocateHospital={(target) =>
+                    handleFocusCoords(target.lat, target.lng, target.key)
+                  }
+                />
+              )}
 
               {/* Search, Status Filter, Area & Sort Toolbar */}
               <div className="flood-toolbar">
                 <div className="toolbar-search-group">
                   <label htmlFor={searchId} className="toolbar-field-label">
-                    Search Street
+                    {t(lang, 'searchStreet')}
                   </label>
                   <div className="toolbar-search-input-wrap">
                     <SpatialUiIcon
@@ -414,19 +646,21 @@ export default function StreetFloodPage({
                       className="toolbar-search-input"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search street, district, or landmark..."
+                      placeholder={t(lang, 'searchPlaceholder')}
                     />
                   </div>
                 </div>
 
                 <div className="toolbar-filter-group">
-                  <span className="toolbar-field-label">Passability</span>
+                  <span className="toolbar-field-label">
+                    {t(lang, 'passabilityLabel')}
+                  </span>
                   <div
                     className="status-filter-pills"
                     role="group"
-                    aria-label="Filter by passability status"
+                    aria-label={t(lang, 'passabilityLabel')}
                   >
-                    {STATUS_OPTIONS.map((opt) => (
+                    {statusOptions.map((opt) => (
                       <button
                         key={opt.value}
                         type="button"
@@ -445,7 +679,7 @@ export default function StreetFloodPage({
                 <div className="toolbar-select-pair">
                   <div className="toolbar-select-group">
                     <label htmlFor={areaId} className="toolbar-field-label">
-                      Area
+                      {t(lang, 'areaLabel')}
                     </label>
                     <select
                       id={areaId}
@@ -453,7 +687,7 @@ export default function StreetFloodPage({
                       value={areaFilter}
                       onChange={(e) => setAreaFilter(e.target.value)}
                     >
-                      <option value="all">All Areas</option>
+                      <option value="all">{t(lang, 'allAreas')}</option>
                       {areas.map((area) => (
                         <option key={area} value={area}>
                           {area}
@@ -464,7 +698,7 @@ export default function StreetFloodPage({
 
                   <div className="toolbar-select-group">
                     <label htmlFor={sortId} className="toolbar-field-label">
-                      Sort
+                      {t(lang, 'sortLabel')}
                     </label>
                     <select
                       id={sortId}
@@ -472,147 +706,242 @@ export default function StreetFloodPage({
                       value={sortBy}
                       onChange={(e) => setSortBy(e.target.value)}
                     >
-                      <option value="depth-desc">Deepest First</option>
-                      <option value="depth-asc">Shallowest First</option>
-                      <option value="street-asc">Street A–Z</option>
+                      <option value="depth-desc">
+                        {t(lang, 'sortDeepest')}
+                      </option>
+                      <option value="depth-asc">
+                        {t(lang, 'sortShallowest')}
+                      </option>
+                      <option value="street-asc">{t(lang, 'sortAlpha')}</option>
                     </select>
                   </div>
                 </div>
               </div>
 
-              {/* Responsive Semantic Data Table */}
-              {filteredRows.length > 0 ? (
-                <div
-                  tabIndex={0}
-                  role="region"
-                  aria-labelledby={captionId}
-                  className="flood-table-wrapper"
-                >
-                  <table
-                    className="flood-table"
-                    style={{ '--label-4': `"For ${vehicle.name}"` }}
-                  >
-                    <caption id={captionId} className="visually-hidden">
-                      Current street water levels calibrated for {vehicle.name}
-                    </caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">Street / Corridor</th>
-                        <th scope="col">Water Level</th>
-                        <th scope="col">Trend</th>
-                        <th scope="col">For {vehicle.name}</th>
-                        <th scope="col">Advisory</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredRows.map((row) => {
-                        const trendMeta = TREND_META[row.trend]
-                        const depthPct = Math.min(
-                          100,
-                          Math.round((row.waterDepthCm / MAX_GAUGE_CM) * 100)
-                        )
-                        return (
-                          <tr
-                            key={row.id}
-                            className={row.onRoute ? 'is-on-route-row' : ''}
-                          >
-                            <th scope="row" className="street-row-header">
-                              <div className="street-title-line">
-                                <span className="street-node-code">
-                                  {row.nodeCode}
-                                </span>
-                                <span className="street-name">{row.street}</span>
-                                {row.onRoute && (
-                                  <span className="on-route-pill">On Route</span>
-                                )}
-                              </div>
-                              <div className="street-meta-line">
-                                <span>{row.segment}</span>
-                                <span aria-hidden="true">·</span>
-                                <span>{row.area}</span>
-                              </div>
-                            </th>
+              {/* Interactive Map + Responsive Street Table */}
+              <div className={`flood-split-layout mode-${viewMode}`}>
+                {viewMode !== 'list' && (
+                  <div className="flood-map-pane">
+                    <FloodMapPanel
+                      floodRows={filteredRows}
+                      vehicle={vehicle}
+                      routePlan={activeRoutePlan}
+                      resolvedTheme={resolvedTheme}
+                      lang={lang}
+                      focusedTarget={focusedTarget}
+                    />
+                  </div>
+                )}
 
-                            <td className="water-level-cell">
-                              <div className="water-depth-readout">
-                                <strong className="depth-cm">
-                                  {row.waterDepthCm} cm
-                                </strong>
-                                <span className="depth-inches">
-                                  ({cmToInches(row.waterDepthCm)}&quot;)
-                                </span>
-                                <span className="depth-tier-tag">
-                                  {row.depthLabel}
-                                </span>
-                              </div>
-                              <div
-                                className="water-gauge-track"
-                                aria-hidden="true"
-                              >
-                                <div
-                                  className={`water-gauge-fill status-${row.passability.status}`}
-                                  style={{ inlineSize: `${depthPct}%` }}
-                                />
-                                <span
-                                  className="water-gauge-limit-tick"
-                                  style={{
-                                    insetInlineStart: `${vehicleThresholdPct}%`,
-                                  }}
-                                />
-                              </div>
-                            </td>
+                {viewMode !== 'map' && (
+                  <div className="flood-list-pane">
+                    {filteredRows.length > 0 ? (
+                      <div
+                        tabIndex={0}
+                        role="region"
+                        aria-labelledby={captionId}
+                        className="flood-table-wrapper"
+                      >
+                        <table
+                          className="flood-table"
+                          style={{
+                            '--label-2': `"${t(lang, 'colWaterLevel')}"`,
+                            '--label-3': `"${t(lang, 'colTrend')}"`,
+                            '--label-4': `"${t(lang, 'colForVehicle', {
+                              name: vehicle.name,
+                            })}"`,
+                            '--label-5': `"${t(lang, 'colAdvisory')}"`,
+                          }}
+                        >
+                          <caption id={captionId} className="visually-hidden">
+                            {t(lang, 'floodPageSub', {
+                              name: vehicle.name,
+                              clearance: vehicle.clearance,
+                            })}
+                          </caption>
+                          <thead>
+                            <tr>
+                              <th scope="col">{t(lang, 'colStreet')}</th>
+                              <th scope="col">{t(lang, 'colWaterLevel')}</th>
+                              <th scope="col">{t(lang, 'colTrend')}</th>
+                              <th scope="col">
+                                {t(lang, 'colForVehicle', {
+                                  name: vehicle.name,
+                                })}
+                              </th>
+                              <th scope="col">{t(lang, 'colAdvisory')}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {filteredRows.map((row) => {
+                              const depthPct = Math.min(
+                                100,
+                                Math.round((row.waterDepthCm / MAX_GAUGE_CM) * 100)
+                              )
+                              return (
+                                <tr
+                                  key={row.id}
+                                  className={
+                                    row.onRoute ? 'is-on-route-row' : ''
+                                  }
+                                >
+                                  <th scope="row" className="street-row-header">
+                                    <div className="street-title-line">
+                                      <span className="street-node-code">
+                                        {row.nodeCode}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        className="street-locate-btn"
+                                        onClick={() =>
+                                          handleFocusCoords(
+                                            row.lat,
+                                            row.lng,
+                                            row.id
+                                          )
+                                        }
+                                        title={t(lang, 'locateOnMap')}
+                                      >
+                                        {row.street}
+                                      </button>
+                                      {row.onRoute && (
+                                        <span className="on-route-pill">
+                                          {t(lang, 'onRoute')}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="street-meta-line">
+                                      <span>{row.segment}</span>
+                                      <span aria-hidden="true">·</span>
+                                      <span>{row.area}</span>
+                                    </div>
+                                  </th>
 
-                            <td className="trend-cell">
-                              <span className={`trend-pill trend-${row.trend}`}>
-                                <SpatialUiIcon
-                                  name={trendMeta.icon}
-                                  className="trend-icon"
-                                />
-                                <span>{trendMeta.label}</span>
-                              </span>
-                            </td>
+                                  <td className="water-level-cell">
+                                    <div className="water-depth-readout">
+                                      <strong className="depth-cm">
+                                        {row.waterDepthCm} cm
+                                      </strong>
+                                      <span className="depth-inches">
+                                        ({cmToInches(row.waterDepthCm)}&quot;)
+                                      </span>
+                                      <span className="depth-tier-tag">
+                                        {translateDepthLabel(
+                                          lang,
+                                          row.depthLabel
+                                        )}
+                                      </span>
+                                    </div>
+                                    <div
+                                      className="water-gauge-track"
+                                      aria-hidden="true"
+                                    >
+                                      <div
+                                        className={`water-gauge-fill status-${row.passability.status}`}
+                                        style={{ inlineSize: `${depthPct}%` }}
+                                      />
+                                      <span
+                                        className="water-gauge-limit-tick"
+                                        style={{
+                                          insetInlineStart: `${vehicleThresholdPct}%`,
+                                        }}
+                                      />
+                                    </div>
+                                  </td>
 
-                            <td className="passability-cell">
-                              <span
-                                className={`passability-badge status-${row.passability.status}`}
-                              >
-                                <SpatialUiIcon
-                                  name={PASSABILITY_ICON[row.passability.status]}
-                                  className="passability-icon"
-                                />
-                                <span>{row.passability.label}</span>
-                              </span>
-                              <span className="passability-detail">
-                                {row.passability.detail}
-                              </span>
-                            </td>
+                                  <td className="trend-cell">
+                                    <span
+                                      className={`trend-pill trend-${row.trend}`}
+                                    >
+                                      <SpatialUiIcon
+                                        name={TREND_ICON[row.trend] || 'trendFlat'}
+                                        className="trend-icon"
+                                      />
+                                      <span>
+                                        {translateTrend(lang, row.trend)}
+                                      </span>
+                                    </span>
+                                  </td>
 
-                            <td className="advisory-cell">
-                              <span className="advisory-updated">
-                                {row.updatedAt}
-                              </span>
-                              <p className="advisory-text">{row.advisory}</p>
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <div className="flood-empty-state">
-                  <p>
-                    No monitored streets match your current search or filter
-                    criteria.
-                  </p>
+                                  <td className="passability-cell">
+                                    <span
+                                      className={`passability-badge status-${row.passability.status}`}
+                                    >
+                                      <SpatialUiIcon
+                                        name={
+                                          PASSABILITY_ICON[
+                                            row.passability.status
+                                          ]
+                                        }
+                                        className="passability-icon"
+                                      />
+                                      <span>{row.passability.label}</span>
+                                    </span>
+                                    <span className="passability-detail">
+                                      {row.passability.detail}
+                                    </span>
+                                  </td>
+
+                                  <td className="advisory-cell">
+                                    <span className="advisory-updated">
+                                      {row.updatedAt}
+                                    </span>
+                                    <p className="advisory-text">
+                                      {row.advisory}
+                                    </p>
+                                  </td>
+                                </tr>
+                              )
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <div className="flood-empty-state">
+                        <p>{t(lang, 'emptyMessage')}</p>
+                        <button
+                          type="button"
+                          className="flood-reset-btn"
+                          onClick={resetFilters}
+                        >
+                          {t(lang, 'resetFilters')}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* PUV & Stranded Commuter Advisories */}
+              {!isCommuterVehicle && (
+                <div className="commuter-toggle-bar">
                   <button
                     type="button"
-                    className="flood-reset-btn"
-                    onClick={resetFilters}
+                    className="commuter-toggle-btn"
+                    aria-expanded={isCommuterOpen}
+                    onClick={() =>
+                      setCommuterOverride({
+                        vehicleId: vehicle.id,
+                        open: !isCommuterOpen,
+                      })
+                    }
                   >
-                    Reset Filters
+                    <SpatialUiIcon name="train" className="subpanel-icon" />
+                    <span>
+                      {isCommuterOpen
+                        ? t(lang, 'hideCommuterAdvisories')
+                        : t(lang, 'showCommuterAdvisories')}
+                    </span>
                   </button>
                 </div>
+              )}
+
+              {isCommuterOpen && (
+                <CommuterAdvisoryPanel
+                  floodRows={floodRows}
+                  vehicle={vehicle}
+                  lang={lang}
+                />
               )}
             </div>
           </section>
@@ -621,11 +950,11 @@ export default function StreetFloodPage({
         {/* Bottom Minimalist Depth Reference Legend */}
         <footer className="spatial-hud-footer">
           <div className="footer-depth-legend">
-            <span className="legend-title">Depth Reference</span>
-            <span className="depth-chip">0 cm Dry</span>
-            <span className="depth-chip">10–20 cm Gutter</span>
-            <span className="depth-chip">25–45 cm Half-Tire / Knee</span>
-            <span className="depth-chip">50–70+ cm Waist</span>
+            <span className="legend-title">{t(lang, 'depthReference')}</span>
+            <span className="depth-chip">{t(lang, 'depthDryRef')}</span>
+            <span className="depth-chip">{t(lang, 'depthGutterRef')}</span>
+            <span className="depth-chip">{t(lang, 'depthKneeRef')}</span>
+            <span className="depth-chip">{t(lang, 'depthWaistRef')}</span>
           </div>
         </footer>
       </div>

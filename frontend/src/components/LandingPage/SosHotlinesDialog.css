@@ -1,0 +1,133 @@
+/* ==========================================================================
+   BAHA-NAV — SOS HOTLINES DRAWER / DIALOG
+   ========================================================================== */
+
+@layer components {
+  .sos-dialog {
+    inline-size: min(40rem, calc(100dvw - 2rem));
+  }
+
+  .sos-modal-window {
+    padding: 1.75rem;
+  }
+
+  .sos-kicker {
+    color: var(--signal-danger);
+  }
+
+  .sos-dot {
+    background: var(--signal-danger);
+  }
+
+  .sos-hotlines-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    margin-block-end: 1.25rem;
+  }
+
+  .sos-hotline-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-block-size: 3.5rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-solid);
+    color: var(--ink-primary);
+    text-decoration: none;
+    transition: border-color 0.16s ease, background-color 0.16s ease;
+
+    &:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-hover);
+    }
+
+    &.is-priority {
+      border-inline-start: 3px solid var(--signal-danger);
+    }
+  }
+
+  .sos-hotline-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .sos-agency {
+    font-size: 0.96rem;
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+
+  .sos-role {
+    font-size: 0.8rem;
+    color: var(--ink-secondary);
+  }
+
+  .sos-call-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.8rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-ink);
+    color: var(--ink-inverted);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 500;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .sos-phone-icon {
+    inline-size: 0.9rem;
+    block-size: 0.9rem;
+    flex-shrink: 0;
+  }
+
+  .sos-offline-sms-box {
+    padding: 0.95rem 1rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-subtle);
+  }
+
+  .sos-sms-preview {
+    margin: 0 0 0.8rem;
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--ink-secondary);
+    overflow-wrap: anywhere;
+  }
+
+  .sos-sms-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+
+  .sos-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-block-size: 2.75rem;
+    text-decoration: none;
+  }
+
+  @media (forced-colors: active) {
+    .sos-hotline-card,
+    .sos-offline-sms-box {
+      border: 1px solid CanvasText;
+      background: Canvas;
+      color: CanvasText;
+    }
+
+    .sos-call-pill {
+      border: 1px solid ButtonBorder;
+    }
+  }
+}

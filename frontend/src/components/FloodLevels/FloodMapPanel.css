@@ -1,0 +1,112 @@
+/* ==========================================================================
+   BAHA-NAV — LEAFLET FLOOD MAP PANEL
+   ========================================================================== */
+
+@layer components {
+  .flood-map-shell {
+    position: relative;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-solid);
+    overflow: hidden;
+  }
+
+  .flood-map-canvas {
+    inline-size: 100%;
+    block-size: clamp(20rem, 48dvh, 34rem);
+    z-index: 1;
+  }
+
+  .flood-map-legend {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding: 0.55rem 0.9rem;
+    border-block-start: 1px solid var(--border-hairline);
+    background: var(--surface-subtle);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--ink-secondary);
+  }
+
+  .fmap-key {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+
+    & i {
+      display: inline-block;
+      inline-size: 0.6rem;
+      block-size: 0.6rem;
+      border-radius: 50%;
+    }
+
+    & .dot-safe {
+      background: var(--signal-safe);
+    }
+
+    & .dot-caution {
+      background: var(--signal-caution);
+    }
+
+    & .dot-danger {
+      background: var(--signal-danger);
+    }
+
+    & .line-bypass {
+      inline-size: 0.95rem;
+      block-size: 0.22rem;
+      border-radius: 1px;
+      background: var(--signal-safe);
+    }
+  }
+
+  .fmap-hospital-pin-wrap {
+    background: transparent;
+    border: none;
+  }
+
+  .fmap-hospital-pin {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 24px;
+    block-size: 24px;
+    border-radius: 2px;
+    background: var(--surface-solid);
+    border: 2px solid var(--signal-danger);
+    color: var(--signal-danger);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.28);
+  }
+
+  .fmap-popup {
+    font-family: var(--font-display);
+    color: #14171a;
+    max-inline-size: 16rem;
+    line-height: 1.4;
+  }
+
+  .fmap-popup-sub {
+    font-size: 0.78rem;
+    color: #525862;
+    margin-block: 0.15rem 0.3rem;
+  }
+
+  .fmap-popup-metric {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  .fmap-popup-bypass {
+    margin-block-start: 0.35rem;
+    padding-block-start: 0.35rem;
+    border-block-start: 1px solid rgb(20 23 26 / 0.14);
+    font-size: 0.76rem;
+    color: #15803d;
+  }
+}

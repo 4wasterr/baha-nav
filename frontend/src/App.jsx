@@ -2,14 +2,44 @@ import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import LandingPage from './components/LandingPage/LandingPage'
 import RouteSetupDialog from './components/LandingPage/RouteSetupDialog'
+import SosHotlinesDialog from './components/LandingPage/SosHotlinesDialog'
 import StreetFloodPage from './components/FloodLevels/StreetFloodPage'
+
+function readStoredScheme() {
+  try {
+    const val = localStorage.getItem('color-scheme')
+    return val === 'light' || val === 'dark' ? val : null
+  } catch {
+    return null
+  }
+}
+
+function getSystemDark() {
+  if (typeof window === 'undefined') return false
+  return window.matchMedia('(prefers-color-scheme: dark)').matches
+}
+
+function resolveScheme(stored, systemDark) {
+  if (stored === 'light' || stored === 'dark') return stored
+  return systemDark ? 'dark' : 'light'
+}
 
 export default function App() {
   const [activeView, setActiveView] = useState('landing')
   const [route, setRoute] = useState(null)
   const [isRouteDialogOpen, setIsRouteDialogOpen] = useState(true)
+  const [isSosOpen, setIsSosOpen] = useState(false)
   const [showVehicleChoices, setShowVehicleChoices] = useState(false)
   const [confirmedVehicle, setConfirmedVehicle] = useState(null)
+  const [lang, setLang] = useState(() => {
+    try {
+      return localStorage.getItem('baha-nav-lang') === 'fil' ? 'fil' : 'en'
+    } catch {
+      return 'en'
+    }
+  })
+  const [storedScheme, setStoredScheme] = useState(readStoredScheme)
+  const [systemDark, setSystemDark] = useState(getSystemDark)
   const [isRainPaused, setIsRainPaused] = useState(() =>
     typeof window !== 'undefined'
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -19,6 +49,24 @@ export default function App() {
   const landingHeadingRef = useRef(null)
   const floodHeadingRef = useRef(null)
 
+  const resolvedTheme = resolveScheme(storedScheme, systemDark)
+
+  useEffect(() => {
+    document.documentElement.lang = lang === 'fil' ? 'tl' : 'en'
+    try {
+      localStorage.setItem('baha-nav-lang', lang)
+    } catch {
+      // Ignore storage quota/privacy restrictions
+    }
+  }, [lang])
+
+  useEffect(() => {
+    const meta = document.querySelector('meta[name="color-scheme"]')
+    if (meta) {
+      meta.setAttribute('content', storedScheme ?? 'light dark')
+    }
+  }, [storedScheme])
+
   useEffect(() => {
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
     const handleMotionChange = (event) => {
@@ -27,8 +75,46 @@ export default function App() {
       }
     }
     motionQuery.addEventListener('change', handleMotionChange)
-    return () => motionQuery.removeEventListener('change', handleMotionChange)
+
+    const schemeQuery = window.matchMedia('(prefers-color-scheme: dark)')
+    const handleSchemeChange = (event) => {
+      setSystemDark(event.matches)
+    }
+    schemeQuery.addEventListener('change', handleSchemeChange)
+
+    const handleStorage = (event) => {
+      if (event.key === 'color-scheme') {
+        setStoredScheme(readStoredScheme())
+      }
+    }
+    window.addEventListener('storage', handleStorage)
+
+    return () => {
+      motionQuery.removeEventListener('change', handleMotionChange)
+      schemeQuery.removeEventListener('change', handleSchemeChange)
+      window.removeEventListener('storage', handleStorage)
+    }
   }, [])
+
+  const toggleTheme = () => {
+    const target = resolvedTheme === 'dark' ? 'light' : 'dark'
+    const currentSystem = getSystemDark() ? 'dark' : 'light'
+    try {
+      if (target !== currentSystem) {
+        localStorage.setItem('color-scheme', target)
+        setStoredScheme(target)
+      } else {
+        localStorage.removeItem('color-scheme')
+        setStoredScheme(null)
+      }
+    } catch {
+      setStoredScheme(target !== currentSystem ? target : null)
+    }
+  }
+
+  const toggleLang = () => {
+    setLang((prev) => (prev === 'en' ? 'fil' : 'en'))
+  }
 
   const navigateWithTransition = (nextView, nextVehicle = confirmedVehicle) => {
     const applyUpdate = () => {
@@ -80,6 +166,11 @@ export default function App() {
           vehicle={confirmedVehicle}
           route={route}
           onOpenRouteDialog={() => setIsRouteDialogOpen(true)}
+          lang={lang}
+          onToggleLang={toggleLang}
+          resolvedTheme={resolvedTheme}
+          onToggleTheme={toggleTheme}
+          onOpenSos={() => setIsSosOpen(true)}
           isRainPaused={isRainPaused}
           onToggleRain={() => setIsRainPaused((prev) => !prev)}
           onBack={() => navigateWithTransition('landing', confirmedVehicle)}
@@ -90,6 +181,11 @@ export default function App() {
           initialConfirmedVehicle={confirmedVehicle}
           route={route}
           onOpenRouteDialog={() => setIsRouteDialogOpen(true)}
+          lang={lang}
+          onToggleLang={toggleLang}
+          resolvedTheme={resolvedTheme}
+          onToggleTheme={toggleTheme}
+          onOpenSos={() => setIsSosOpen(true)}
           showVehicleChoices={showVehicleChoices}
           onToggleVehicleChoices={() => setShowVehicleChoices((prev) => !prev)}
           isRainPaused={isRainPaused}
@@ -104,8 +200,17 @@ export default function App() {
       <RouteSetupDialog
         isOpen={isRouteDialogOpen}
         initialRoute={route}
+        lang={lang}
         onConfirmRoute={handleConfirmRoute}
         onClose={() => setIsRouteDialogOpen(false)}
+      />
+
+      <SosHotlinesDialog
+        isOpen={isSosOpen}
+        lang={lang}
+        route={route}
+        vehicle={confirmedVehicle}
+        onClose={() => setIsSosOpen(false)}
       />
     </>
   )
