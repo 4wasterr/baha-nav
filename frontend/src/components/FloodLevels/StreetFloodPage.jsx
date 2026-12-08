@@ -29,8 +29,18 @@ const PASSABILITY_ICON = {
 
 const MAX_GAUGE_CM = 80
 
+function matchesRouteEndpoint(row, route) {
+  if (!route) return false
+  const haystack = `${route.origin} ${route.destination}`.toLowerCase()
+  const streetLower = row.street.toLowerCase()
+  const areaLower = row.area.toLowerCase()
+  return haystack.includes(streetLower) || haystack.includes(areaLower)
+}
+
 export default function StreetFloodPage({
   vehicle,
+  route = null,
+  onOpenRouteDialog,
   isRainPaused,
   onToggleRain,
   onBack,
@@ -88,8 +98,9 @@ export default function StreetFloodPage({
     return STREET_FLOOD_DATA.map((row) => ({
       ...row,
       passability: evaluatePassability(row.waterDepthCm, vehicle.maxSafeCm),
+      onRoute: matchesRouteEndpoint(row, route),
     }))
-  }, [vehicle.maxSafeCm])
+  }, [vehicle.maxSafeCm, route])
 
   const counts = useMemo(() => {
     return evaluatedRows.reduce(
@@ -252,6 +263,48 @@ export default function StreetFloodPage({
                 </div>
               </div>
 
+              {/* Confirmed Route Banner */}
+              {(route || onOpenRouteDialog) && (
+                <div className="flood-route-banner">
+                  {route ? (
+                    <div className="flood-route-info">
+                      <span className="flood-route-kicker">Route</span>
+                      <span className="flood-route-path">
+                        <SpatialUiIcon
+                          name="locate"
+                          className="route-bar-icon"
+                        />
+                        <strong>{route.origin}</strong>
+                        <SpatialUiIcon
+                          name="arrowRight"
+                          className="route-bar-icon"
+                        />
+                        <SpatialUiIcon
+                          name="mapPin"
+                          className="route-bar-icon"
+                        />
+                        <strong>{route.destination}</strong>
+                      </span>
+                    </div>
+                  ) : (
+                    <span className="route-empty-note">
+                      No origin/destination route set
+                    </span>
+                  )}
+
+                  {onOpenRouteDialog && (
+                    <button
+                      type="button"
+                      className="route-edit-btn"
+                      onClick={onOpenRouteDialog}
+                    >
+                      <SpatialUiIcon name="edit" className="route-bar-icon" />
+                      <span>{route ? 'Edit Route' : 'Set Route'}</span>
+                    </button>
+                  )}
+                </div>
+              )}
+
               {/* 4 Summary KPI Cards */}
               <div className="flood-kpi-grid">
                 <div className="flood-kpi-card">
@@ -260,7 +313,8 @@ export default function StreetFloodPage({
                     {vehicle.name}
                   </strong>
                   <span className="kpi-meta">
-                    Max Safe: {vehicle.maxSafeCm} cm ({cmToInches(vehicle.maxSafeCm)}&quot;)
+                    Max Safe: {vehicle.maxSafeCm} cm (
+                    {cmToInches(vehicle.maxSafeCm)}&quot;)
                   </span>
                 </div>
 
@@ -400,13 +454,19 @@ export default function StreetFloodPage({
                           Math.round((row.waterDepthCm / MAX_GAUGE_CM) * 100)
                         )
                         return (
-                          <tr key={row.id}>
+                          <tr
+                            key={row.id}
+                            className={row.onRoute ? 'is-on-route-row' : ''}
+                          >
                             <th scope="row" className="street-row-header">
                               <div className="street-title-line">
                                 <span className="street-node-code">
                                   {row.nodeCode}
                                 </span>
                                 <span className="street-name">{row.street}</span>
+                                {row.onRoute && (
+                                  <span className="on-route-pill">On Route</span>
+                                )}
                               </div>
                               <div className="street-meta-line">
                                 <span>{row.segment}</span>

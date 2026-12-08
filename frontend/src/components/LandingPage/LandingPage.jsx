@@ -7,12 +7,16 @@ import './LandingPage.css'
 
 export default function LandingPage({
   initialConfirmedVehicle = null,
+  route = null,
+  onOpenRouteDialog,
+  showVehicleChoices: controlledShowChoices,
+  onToggleVehicleChoices,
   isRainPaused: controlledRainPaused,
   onToggleRain,
   onProceed,
   headingRef,
 }) {
-  const [showVehicleChoices, setShowVehicleChoices] = useState(false)
+  const [localShowChoices, setLocalShowChoices] = useState(false)
   const [activeDialogCategory, setActiveDialogCategory] = useState(null)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [selectedVehicle, setSelectedVehicle] = useState(initialConfirmedVehicle)
@@ -30,6 +34,10 @@ export default function LandingPage({
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
       : false
   )
+
+  const showVehicleChoices = controlledShowChoices ?? localShowChoices
+  const toggleVehicleChoices =
+    onToggleVehicleChoices ?? (() => setLocalShowChoices((prev) => !prev))
 
   const isRainPaused = controlledRainPaused ?? localRainPaused
   const toggleRain =
@@ -230,6 +238,51 @@ export default function LandingPage({
                 and commuter corridor.
               </p>
 
+              {/* Confirmed Route Summary Bar */}
+              {onOpenRouteDialog && (
+                <div className="active-route-bar">
+                  {route ? (
+                    <div className="active-route-summary">
+                      <span className="route-stop-chip">
+                        <SpatialUiIcon
+                          name="locate"
+                          className="route-bar-icon"
+                        />
+                        <span className="route-stop-label">From:</span>
+                        <strong>{route.origin}</strong>
+                      </span>
+                      <span className="route-arrow-sep" aria-hidden="true">
+                        <SpatialUiIcon
+                          name="arrowRight"
+                          className="route-bar-icon"
+                        />
+                      </span>
+                      <span className="route-stop-chip">
+                        <SpatialUiIcon
+                          name="mapPin"
+                          className="route-bar-icon"
+                        />
+                        <span className="route-stop-label">To:</span>
+                        <strong>{route.destination}</strong>
+                      </span>
+                    </div>
+                  ) : (
+                    <span className="route-empty-note">
+                      No route set yet — specify your origin and destination
+                    </span>
+                  )}
+
+                  <button
+                    type="button"
+                    className="route-edit-btn"
+                    onClick={onOpenRouteDialog}
+                  >
+                    <SpatialUiIcon name="edit" className="route-bar-icon" />
+                    <span>{route ? 'Edit Route' : 'Set Route'}</span>
+                  </button>
+                </div>
+              )}
+
               {/* Primary "Select Your Vehicle" Disclosure Trigger */}
               <div className="select-vehicle-trigger-zone">
                 <button
@@ -237,7 +290,7 @@ export default function LandingPage({
                   className={`spatial-select-vehicle-btn ${
                     showVehicleChoices ? 'is-active' : ''
                   }`}
-                  onClick={() => setShowVehicleChoices((prev) => !prev)}
+                  onClick={toggleVehicleChoices}
                   aria-expanded={showVehicleChoices}
                   aria-controls={choicesPanelId}
                 >
@@ -426,8 +479,8 @@ export default function LandingPage({
                       onClick={() => {
                         if (onProceed) {
                           onProceed(confirmedVehicle)
-                        } else {
-                          setShowVehicleChoices(false)
+                        } else if (!controlledShowChoices) {
+                          setLocalShowChoices(false)
                         }
                       }}
                     >

@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import LandingPage from './components/LandingPage/LandingPage'
+import RouteSetupDialog from './components/LandingPage/RouteSetupDialog'
 import StreetFloodPage from './components/FloodLevels/StreetFloodPage'
 
 export default function App() {
   const [activeView, setActiveView] = useState('landing')
+  const [route, setRoute] = useState(null)
+  const [isRouteDialogOpen, setIsRouteDialogOpen] = useState(true)
+  const [showVehicleChoices, setShowVehicleChoices] = useState(false)
   const [confirmedVehicle, setConfirmedVehicle] = useState(null)
   const [isRainPaused, setIsRainPaused] = useState(() =>
     typeof window !== 'undefined'
@@ -63,25 +67,46 @@ export default function App() {
     })
   }
 
-  if (activeView === 'flood-levels' && confirmedVehicle) {
-    return (
-      <StreetFloodPage
-        vehicle={confirmedVehicle}
-        isRainPaused={isRainPaused}
-        onToggleRain={() => setIsRainPaused((prev) => !prev)}
-        onBack={() => navigateWithTransition('landing', confirmedVehicle)}
-        headingRef={floodHeadingRef}
-      />
-    )
+  const handleConfirmRoute = (confirmedRoute) => {
+    setRoute(confirmedRoute)
+    setShowVehicleChoices(true)
+    setIsRouteDialogOpen(false)
   }
 
   return (
-    <LandingPage
-      initialConfirmedVehicle={confirmedVehicle}
-      isRainPaused={isRainPaused}
-      onToggleRain={() => setIsRainPaused((prev) => !prev)}
-      onProceed={(vehicle) => navigateWithTransition('flood-levels', vehicle)}
-      headingRef={landingHeadingRef}
-    />
+    <>
+      {activeView === 'flood-levels' && confirmedVehicle ? (
+        <StreetFloodPage
+          vehicle={confirmedVehicle}
+          route={route}
+          onOpenRouteDialog={() => setIsRouteDialogOpen(true)}
+          isRainPaused={isRainPaused}
+          onToggleRain={() => setIsRainPaused((prev) => !prev)}
+          onBack={() => navigateWithTransition('landing', confirmedVehicle)}
+          headingRef={floodHeadingRef}
+        />
+      ) : (
+        <LandingPage
+          initialConfirmedVehicle={confirmedVehicle}
+          route={route}
+          onOpenRouteDialog={() => setIsRouteDialogOpen(true)}
+          showVehicleChoices={showVehicleChoices}
+          onToggleVehicleChoices={() => setShowVehicleChoices((prev) => !prev)}
+          isRainPaused={isRainPaused}
+          onToggleRain={() => setIsRainPaused((prev) => !prev)}
+          onProceed={(vehicle) =>
+            navigateWithTransition('flood-levels', vehicle)
+          }
+          headingRef={landingHeadingRef}
+        />
+      )}
+
+      <RouteSetupDialog
+        isOpen={isRouteDialogOpen}
+        initialRoute={route}
+        onConfirmRoute={handleConfirmRoute}
+        onClose={() => setIsRouteDialogOpen(false)}
+      />
+    </>
   )
 }

@@ -420,7 +420,84 @@
     text-wrap: pretty;
     color: var(--ink-secondary);
     max-inline-size: 56ch;
-    margin: 0 auto 2.25rem;
+    margin: 0 auto 1.6rem;
+  }
+
+  /* Confirmed Route Summary Bar */
+  .active-route-bar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.9rem;
+    flex-wrap: wrap;
+    max-inline-size: 100%;
+    padding: 0.55rem 0.9rem;
+    margin: 0 auto 1.35rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-solid);
+    border: 1px solid var(--border-hairline);
+    text-align: start;
+  }
+
+  .active-route-summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    font-size: 0.84rem;
+    color: var(--ink-primary);
+  }
+
+  .route-stop-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+  }
+
+  .route-stop-label {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--ink-muted);
+    text-transform: uppercase;
+  }
+
+  .route-arrow-sep {
+    display: inline-flex;
+    color: var(--ink-muted);
+  }
+
+  .route-bar-icon {
+    inline-size: 0.88rem;
+    block-size: 0.88rem;
+    flex-shrink: 0;
+  }
+
+  .route-empty-note {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--ink-muted);
+  }
+
+  .route-edit-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-block-size: 2rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-subtle);
+    color: var(--ink-primary);
+    font-family: var(--font-mono);
+    font-size: 0.71rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.16s ease, border-color 0.16s ease;
+
+    &:hover:not(:disabled) {
+      background: var(--surface-hover);
+      border-color: var(--border-hover);
+    }
   }
 
   /* ------------------------------------------------------------------------

@@ -214,6 +214,42 @@ export function SpatialUiIcon({ name, className = 'spatial-ui-icon' }) {
           />
         </svg>
       )
+    case 'locate':
+      return (
+        <svg {...shared}>
+          <circle cx="12" cy="12" r="5.5" stroke="currentColor" strokeWidth="1.7" />
+          <circle cx="12" cy="12" r="1.7" fill="currentColor" />
+          <path
+            d="M12 3v3.5M12 17.5V21M3 12h3.5M17.5 12H21"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+          />
+        </svg>
+      )
+    case 'mapPin':
+      return (
+        <svg {...shared}>
+          <path
+            d="M12 20.5s6-5.6 6-10.3a6 6 0 1 0-12 0c0 4.7 6 10.3 6 10.3Z"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          />
+          <circle cx="12" cy="10.2" r="2" stroke="currentColor" strokeWidth="1.6" />
+        </svg>
+      )
+    case 'edit':
+      return (
+        <svg {...shared}>
+          <path
+            d="M15.2 5.2 18.8 8.8 8.6 19H5v-3.6L15.2 5.2Z"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )
     default:
       return null
   }

@@ -1,0 +1,331 @@
+/* ==========================================================================
+   BAHA-NAV — ROUTE SETUP DIALOG (MINIMALIST WHITE TECHNICAL FUI)
+   ========================================================================== */
+
+@layer components {
+  .route-setup-dialog {
+    inline-size: min(36rem, calc(100dvw - 2rem));
+  }
+
+  .route-modal-window {
+    padding: 1.75rem;
+  }
+
+  /* 2-Step Progress Tracker */
+  .route-progress-nav {
+    margin-block-end: 1.5rem;
+  }
+
+  .route-progress-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.65rem;
+  }
+
+  .route-progress-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-hover);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--ink-muted);
+
+    &.is-current {
+      border-color: var(--border-active);
+      background: var(--surface-subtle);
+      color: var(--ink-primary);
+
+      .step-num {
+        background: var(--surface-ink);
+        color: var(--ink-inverted);
+      }
+    }
+
+    &.is-complete {
+      border-color: var(--border-hover);
+      color: var(--ink-secondary);
+    }
+  }
+
+  .step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.1rem 0.36rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-solid);
+    border: 1px solid var(--border-hairline);
+    font-size: 0.66rem;
+    color: var(--ink-primary);
+  }
+
+  /* Step 1 Form */
+  .route-form {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .route-form-group {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+    margin-block-end: 1.25rem;
+  }
+
+  .route-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .route-field-label {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--ink-primary);
+
+    & span {
+      color: var(--signal-danger);
+    }
+  }
+
+  .route-field-hint {
+    font-size: 0.82rem;
+    color: var(--ink-secondary);
+    margin-block-end: 0.15rem;
+  }
+
+  .route-geo-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-block-size: 2rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-solid);
+    color: var(--ink-primary);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.16s ease, border-color 0.16s ease;
+
+    &:hover:not(:disabled) {
+      background: var(--surface-subtle);
+      border-color: var(--border-hover);
+    }
+
+    &:disabled {
+      opacity: 0.55;
+      cursor: progress;
+    }
+  }
+
+  .route-geo-icon {
+    inline-size: 0.85rem;
+    block-size: 0.85rem;
+    flex-shrink: 0;
+  }
+
+  .route-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .route-input-icon {
+    position: absolute;
+    inset-inline-start: 0.8rem;
+    inline-size: 1rem;
+    block-size: 1rem;
+    color: var(--ink-muted);
+    pointer-events: none;
+  }
+
+  .route-text-input {
+    inline-size: 100%;
+    font: inherit;
+    font-size: max(1rem, 1em);
+    min-block-size: 3rem;
+    padding: 0.65rem 0.85rem 0.65rem 2.45rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid rgb(20 23 26 / 0.35);
+    background: var(--surface-solid);
+    color: var(--ink-primary);
+    transition: border-color 0.16s ease, background-color 0.16s ease;
+
+    &::placeholder {
+      color: var(--ink-muted);
+      opacity: 0.8;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--ink-primary);
+      outline-offset: 2px;
+      border-color: var(--ink-primary);
+    }
+
+    &.has-error {
+      border-color: var(--signal-danger);
+      background: color-mix(in oklab, var(--signal-danger) 5%, #ffffff);
+    }
+  }
+
+  .route-geo-status {
+    margin: 0.2rem 0 0;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--ink-secondary);
+  }
+
+  .route-error-msg {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-block-start: 0.25rem;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--signal-danger);
+  }
+
+  .route-error-icon {
+    inline-size: 0.95rem;
+    block-size: 0.95rem;
+    flex-shrink: 0;
+  }
+
+  /* Step 2 Confirmation Stage */
+  .route-confirm-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 1.15rem;
+  }
+
+  .route-confirm-card {
+    padding: 1.15rem 1.25rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hover);
+    background: var(--surface-hover);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .route-confirm-stop {
+    display: flex;
+    align-items: stretch;
+    gap: 0.9rem;
+  }
+
+  .stop-marker-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  .stop-icon-box {
+    inline-size: 2.1rem;
+    block-size: 2.1rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-solid);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-primary);
+
+    &.is-pin {
+      background: var(--surface-ink);
+      border-color: var(--surface-ink);
+      color: var(--ink-inverted);
+    }
+  }
+
+  .stop-svg-icon {
+    inline-size: 1rem;
+    block-size: 1rem;
+  }
+
+  .stop-connector-line {
+    width: 1px;
+    flex: 1;
+    min-block-size: 1.15rem;
+    background: rgb(20 23 26 / 0.26);
+    margin-block: 0.25rem;
+  }
+
+  .stop-details {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding-block-end: 0.9rem;
+  }
+
+  .route-confirm-stop.is-destination .stop-details {
+    padding-block-end: 0;
+  }
+
+  .stop-kicker {
+    font-family: var(--font-mono);
+    font-size: 0.69rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+
+  .stop-value {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--ink-primary);
+    overflow-wrap: anywhere;
+  }
+
+  .route-confirm-question {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--ink-secondary);
+  }
+
+  .route-modal-footer {
+    justify-content: flex-end;
+    margin-block-start: 0.35rem;
+  }
+
+  @media (pointer: coarse) {
+    .route-text-input {
+      min-block-size: 3.25rem;
+    }
+
+    .route-geo-btn {
+      min-block-size: 2.75rem;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .route-progress-item,
+    .route-confirm-card,
+    .route-text-input,
+    .route-geo-btn {
+      border: 1px solid CanvasText;
+      background: Canvas;
+      color: CanvasText;
+    }
+
+    .route-progress-item.is-current {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
+  }
+}
