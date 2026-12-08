@@ -101,6 +101,10 @@ export default function RouteSetupDialog({
     }
 
     const handleCancel = (event) => {
+      if (!initialRouteRef.current) {
+        event.preventDefault()
+        return
+      }
       if (!supportsTopLayerExit()) {
         event.preventDefault()
         closeTopLayer(dialog)
@@ -117,7 +121,11 @@ export default function RouteSetupDialog({
         pressedOutside = isPointerOutsideDialog(event, dialog)
       }
       const handlePointerUp = (event) => {
-        if (pressedOutside && isPointerOutsideDialog(event, dialog)) {
+        if (
+          initialRouteRef.current &&
+          pressedOutside &&
+          isPointerOutsideDialog(event, dialog)
+        ) {
           closeTopLayer(dialog)
         }
         pressedOutside = false
@@ -248,10 +256,12 @@ export default function RouteSetupDialog({
     requestClose()
   }
 
+  const isRequiredSetup = !initialRoute
+
   return (
     <dialog
       ref={dialogRef}
-      closedby="any"
+      closedby={isRequiredSetup ? 'none' : 'any'}
       aria-labelledby={titleId}
       className="spatial-dialog route-setup-dialog"
     >
@@ -295,14 +305,16 @@ export default function RouteSetupDialog({
             )}
           </div>
 
-          <button
-            type="button"
-            className="spatial-modal-close"
-            onClick={requestClose}
-            aria-label="Close route setup"
-          >
-            <SpatialUiIcon name="close" className="modal-close-icon" />
-          </button>
+          {!isRequiredSetup && (
+            <button
+              type="button"
+              className="spatial-modal-close"
+              onClick={requestClose}
+              aria-label="Close route setup"
+            >
+              <SpatialUiIcon name="close" className="modal-close-icon" />
+            </button>
+          )}
         </div>
 
         {/* 2-Step Progress Tracker */}
@@ -453,13 +465,15 @@ export default function RouteSetupDialog({
             </div>
 
             <div className="spatial-modal-footer route-modal-footer">
-              <button
-                type="button"
-                className="spatial-btn-secondary"
-                onClick={requestClose}
-              >
-                {initialRoute ? 'Cancel' : 'Skip for now'}
-              </button>
+              {!isRequiredSetup && (
+                <button
+                  type="button"
+                  className="spatial-btn-secondary"
+                  onClick={requestClose}
+                >
+                  Cancel
+                </button>
+              )}
               <button type="submit" className="spatial-btn-confirm">
                 Review Destination
               </button>

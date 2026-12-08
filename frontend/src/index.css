@@ -54,6 +54,11 @@
 }
 
 @layer base {
+  html {
+    scrollbar-gutter: stable;
+    scrollbar-color: rgb(20 23 26 / 0.36) transparent;
+  }
+
   html,
   body {
     margin: 0;

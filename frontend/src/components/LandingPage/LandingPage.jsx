@@ -239,47 +239,43 @@ export default function LandingPage({
               </p>
 
               {/* Confirmed Route Summary Bar */}
-              {onOpenRouteDialog && (
+              {route && (
                 <div className="active-route-bar">
-                  {route ? (
-                    <div className="active-route-summary">
-                      <span className="route-stop-chip">
-                        <SpatialUiIcon
-                          name="locate"
-                          className="route-bar-icon"
-                        />
-                        <span className="route-stop-label">From:</span>
-                        <strong>{route.origin}</strong>
-                      </span>
-                      <span className="route-arrow-sep" aria-hidden="true">
-                        <SpatialUiIcon
-                          name="arrowRight"
-                          className="route-bar-icon"
-                        />
-                      </span>
-                      <span className="route-stop-chip">
-                        <SpatialUiIcon
-                          name="mapPin"
-                          className="route-bar-icon"
-                        />
-                        <span className="route-stop-label">To:</span>
-                        <strong>{route.destination}</strong>
-                      </span>
-                    </div>
-                  ) : (
-                    <span className="route-empty-note">
-                      No route set yet — specify your origin and destination
+                  <div className="active-route-summary">
+                    <span className="route-stop-chip">
+                      <SpatialUiIcon
+                        name="locate"
+                        className="route-bar-icon"
+                      />
+                      <span className="route-stop-label">From:</span>
+                      <strong>{route.origin}</strong>
                     </span>
-                  )}
+                    <span className="route-arrow-sep" aria-hidden="true">
+                      <SpatialUiIcon
+                        name="arrowRight"
+                        className="route-bar-icon"
+                      />
+                    </span>
+                    <span className="route-stop-chip">
+                      <SpatialUiIcon
+                        name="mapPin"
+                        className="route-bar-icon"
+                      />
+                      <span className="route-stop-label">To:</span>
+                      <strong>{route.destination}</strong>
+                    </span>
+                  </div>
 
-                  <button
-                    type="button"
-                    className="route-edit-btn"
-                    onClick={onOpenRouteDialog}
-                  >
-                    <SpatialUiIcon name="edit" className="route-bar-icon" />
-                    <span>{route ? 'Edit Route' : 'Set Route'}</span>
-                  </button>
+                  {onOpenRouteDialog && (
+                    <button
+                      type="button"
+                      className="route-edit-btn"
+                      onClick={onOpenRouteDialog}
+                    >
+                      <SpatialUiIcon name="edit" className="route-bar-icon" />
+                      <span>Edit Route</span>
+                    </button>
+                  )}
                 </div>
               )}
 

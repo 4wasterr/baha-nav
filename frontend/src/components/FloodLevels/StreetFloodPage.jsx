@@ -264,33 +264,27 @@ export default function StreetFloodPage({
               </div>
 
               {/* Confirmed Route Banner */}
-              {(route || onOpenRouteDialog) && (
+              {route && (
                 <div className="flood-route-banner">
-                  {route ? (
-                    <div className="flood-route-info">
-                      <span className="flood-route-kicker">Route</span>
-                      <span className="flood-route-path">
-                        <SpatialUiIcon
-                          name="locate"
-                          className="route-bar-icon"
-                        />
-                        <strong>{route.origin}</strong>
-                        <SpatialUiIcon
-                          name="arrowRight"
-                          className="route-bar-icon"
-                        />
-                        <SpatialUiIcon
-                          name="mapPin"
-                          className="route-bar-icon"
-                        />
-                        <strong>{route.destination}</strong>
-                      </span>
-                    </div>
-                  ) : (
-                    <span className="route-empty-note">
-                      No origin/destination route set
+                  <div className="flood-route-info">
+                    <span className="flood-route-kicker">Route</span>
+                    <span className="flood-route-path">
+                      <SpatialUiIcon
+                        name="locate"
+                        className="route-bar-icon"
+                      />
+                      <strong>{route.origin}</strong>
+                      <SpatialUiIcon
+                        name="arrowRight"
+                        className="route-bar-icon"
+                      />
+                      <SpatialUiIcon
+                        name="mapPin"
+                        className="route-bar-icon"
+                      />
+                      <strong>{route.destination}</strong>
                     </span>
-                  )}
+                  </div>
 
                   {onOpenRouteDialog && (
                     <button
@@ -299,7 +293,7 @@ export default function StreetFloodPage({
                       onClick={onOpenRouteDialog}
                     >
                       <SpatialUiIcon name="edit" className="route-bar-icon" />
-                      <span>{route ? 'Edit Route' : 'Set Route'}</span>
+                      <span>Edit Route</span>
                     </button>
                   )}
                 </div>

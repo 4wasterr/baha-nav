@@ -7,7 +7,7 @@
     position: relative;
     inline-size: 100%;
     min-block-size: 100dvh;
-    overflow-x: hidden;
+    overflow-x: clip;
     background: radial-gradient(
         circle at 50% 35%,
         #ffffff 0%,
@@ -304,29 +304,29 @@
     pointer-events: none;
 
     &.top-left {
-      inset-block-start: -1px;
-      inset-inline-start: -1px;
+      inset-block-start: 0;
+      inset-inline-start: 0;
       border-block-start: 1.5px solid rgb(20 23 26 / 0.45);
       border-inline-start: 1.5px solid rgb(20 23 26 / 0.45);
     }
 
     &.top-right {
-      inset-block-start: -1px;
-      inset-inline-end: -1px;
+      inset-block-start: 0;
+      inset-inline-end: 0;
       border-block-start: 1.5px solid rgb(20 23 26 / 0.45);
       border-inline-end: 1.5px solid rgb(20 23 26 / 0.45);
     }
 
     &.bottom-left {
-      inset-block-end: -1px;
-      inset-inline-start: -1px;
+      inset-block-end: 0;
+      inset-inline-start: 0;
       border-block-end: 1.5px solid rgb(20 23 26 / 0.45);
       border-inline-start: 1.5px solid rgb(20 23 26 / 0.45);
     }
 
     &.bottom-right {
-      inset-block-end: -1px;
-      inset-inline-end: -1px;
+      inset-block-end: 0;
+      inset-inline-end: 0;
       border-block-end: 1.5px solid rgb(20 23 26 / 0.45);
       border-inline-end: 1.5px solid rgb(20 23 26 / 0.45);
     }
@@ -649,6 +649,7 @@
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 1rem;
+    padding: 0.25rem 0.125rem;
     text-align: start;
   }
 
@@ -1043,13 +1044,17 @@
   .spatial-dialog {
     margin: auto;
     padding: 0;
-    border: none;
-    background: transparent;
+    border: 1px solid var(--border-hover);
+    border-radius: var(--radius-xs);
+    background: var(--surface-solid);
+    box-shadow: var(--shadow-modal);
     color: var(--ink-primary);
     inline-size: min(56rem, calc(100dvw - 2rem));
-    max-inline-size: 100%;
-    max-block-size: 90dvh;
-    overflow: visible;
+    max-inline-size: calc(100dvw - 2rem);
+    max-block-size: min(90dvh, calc(100dvh - 2rem));
+    overflow: auto;
+    container-type: inline-size;
+    container-name: dialog-content;
     opacity: 0;
     transition-property: opacity, transform, display, overlay;
     transition-duration: 0.22s;
@@ -1086,7 +1091,7 @@
   }
 
   :is(.spatial-dialog[open]):where(:not([data-closing])) {
-    display: flex;
+    display: block;
     opacity: 1;
 
     @starting-style {
@@ -1117,16 +1122,7 @@
   .spatial-modal-window {
     position: relative;
     inline-size: 100%;
-    max-block-size: 90dvh;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    container-type: inline-size;
-    container-name: dialog-content;
-    border-radius: var(--radius-xs);
     padding: 2rem;
-    background: var(--surface-solid);
-    border: 1px solid var(--border-hover);
-    box-shadow: var(--shadow-modal);
     color: var(--ink-primary);
   }
 
@@ -1467,6 +1463,7 @@
     .spatial-category-btn,
     .spatial-confirmed-vehicle-dock,
     .footer-depth-legend,
+    .spatial-dialog,
     .spatial-modal-window,
     .spatial-vehicle-option-card {
       border: 1px solid CanvasText;
