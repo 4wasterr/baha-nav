@@ -1286,6 +1286,227 @@
     color: var(--ink-secondary);
   }
 
+  /* ------------------------------------------------------------------------
+     Live Hydrology & River Discharge Subpanel
+     ------------------------------------------------------------------------ */
+  .hydrology-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .hydrology-source-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .hydrology-via-badge {
+    padding: 0.14rem 0.55rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-subtle);
+    font-family: var(--font-mono);
+    font-size: 0.67rem;
+    font-weight: 500;
+    color: var(--ink-secondary);
+
+    &.is-live {
+      color: var(--signal-safe);
+      border-color: color-mix(in oklab, var(--signal-safe) 40%, transparent);
+    }
+  }
+
+  .hydrology-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.9rem;
+  }
+
+  @container flood-dashboard (inline-size < 52rem) {
+    .hydrology-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .hydrology-card {
+    padding: 0.9rem 1rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .hydrology-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .hydrology-card-title {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.73rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-secondary);
+  }
+
+  .hydrology-provider-tag {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    color: var(--ink-muted);
+  }
+
+  .rainfall-tier-pill,
+  .river-risk-pill {
+    padding: 0.1rem 0.5rem;
+    border-radius: var(--radius-pill);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 600;
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-solid);
+    color: var(--ink-secondary);
+  }
+
+  .rainfall-tier-pill.tier-clear,
+  .river-risk-pill.risk-normal {
+    color: var(--signal-safe);
+    border-color: color-mix(in oklab, var(--signal-safe) 40%, transparent);
+  }
+
+  .rainfall-tier-pill.tier-light {
+    color: #0284c7;
+    border-color: color-mix(in oklab, #0284c7 40%, transparent);
+  }
+
+  .rainfall-tier-pill.tier-yellow,
+  .river-risk-pill.risk-elevated {
+    color: var(--signal-caution);
+    border-color: color-mix(in oklab, var(--signal-caution) 45%, transparent);
+  }
+
+  .rainfall-tier-pill.tier-orange,
+  .rainfall-tier-pill.tier-red,
+  .river-risk-pill.risk-high {
+    color: var(--signal-danger);
+    border-color: color-mix(in oklab, var(--signal-danger) 45%, transparent);
+  }
+
+  .rainfall-hero-metric {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+
+    & strong {
+      font-family: var(--font-mono);
+      font-size: 1.35rem;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    & span {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--ink-secondary);
+    }
+  }
+
+  .rainfall-station-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .rainfall-station-chip {
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+    padding: 0.55rem 0.65rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-solid);
+  }
+
+  .station-name {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+
+  .station-mm {
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    color: var(--ink-primary);
+  }
+
+  .station-next {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    color: var(--ink-muted);
+  }
+
+  .river-basin-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .river-basin-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+    padding: 0.55rem 0.7rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-solid);
+  }
+
+  .river-basin-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-inline-size: 0;
+  }
+
+  .river-basin-title-line {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    font-size: 0.85rem;
+    color: var(--ink-primary);
+  }
+
+  .river-basin-metrics {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--ink-secondary);
+  }
+
+  .hydrology-fallback-note {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    color: var(--ink-muted);
+  }
+
   /* Responsive & Coarse Pointer */
   @media (max-width: 56rem) {
     .flood-dashboard-body {
@@ -1300,7 +1521,8 @@
     .view-mode-btn,
     .commuter-toggle-btn,
     .hospital-er-link,
-    .hospital-locate-btn {
+    .hospital-locate-btn,
+    .river-locate-btn {
       min-block-size: 2.75rem;
     }
   }
@@ -1315,7 +1537,10 @@
     .detour-verdict-banner,
     .flood-subpanel,
     .hospital-card,
-    .commuter-card {
+    .commuter-card,
+    .hydrology-card,
+    .rainfall-station-chip,
+    .river-basin-row {
       border: 1px solid CanvasText;
       background: Canvas;
       color: CanvasText;
@@ -1340,7 +1565,9 @@
 
     .passability-badge,
     .hospital-ingress-pill,
-    .transit-pill {
+    .transit-pill,
+    .rainfall-tier-pill,
+    .river-risk-pill {
       border: 1px solid CanvasText;
       color: CanvasText;
     }

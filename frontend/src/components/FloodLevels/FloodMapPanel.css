@@ -20,7 +20,8 @@
   .flood-map-legend {
     display: flex;
     align-items: center;
-    gap: 1rem;
+    justify-content: space-between;
+    gap: 0.75rem;
     flex-wrap: wrap;
     padding: 0.55rem 0.9rem;
     border-block-start: 1px solid var(--border-hairline);
@@ -28,6 +29,13 @@
     font-family: var(--font-mono);
     font-size: 0.7rem;
     color: var(--ink-secondary);
+  }
+
+  .fmap-keys-group {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    flex-wrap: wrap;
   }
 
   .fmap-key {
@@ -54,11 +62,72 @@
       background: var(--signal-danger);
     }
 
+    & .dot-river {
+      background: #0284c7;
+    }
+
     & .line-bypass {
       inline-size: 0.95rem;
       block-size: 0.22rem;
       border-radius: 1px;
       background: var(--signal-safe);
+    }
+  }
+
+  .radar-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+
+  .radar-ctrl-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-block-size: 1.75rem;
+    padding: 0.18rem 0.55rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-solid);
+    color: var(--ink-secondary);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 500;
+    cursor: pointer;
+
+    &.is-active {
+      color: var(--ink-primary);
+      border-color: var(--border-active);
+      background: var(--surface-subtle);
+    }
+
+    &:hover {
+      border-color: var(--border-hover);
+      color: var(--ink-primary);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--ink-primary);
+      outline-offset: 2px;
+    }
+  }
+
+  .radar-ctrl-icon {
+    inline-size: 0.78rem;
+    block-size: 0.78rem;
+  }
+
+  .radar-time-badge {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    color: var(--ink-muted);
+  }
+
+  @media (pointer: coarse) {
+    .radar-ctrl-btn {
+      min-block-size: 2.75rem;
+      padding-inline: 0.75rem;
     }
   }
 

@@ -8,7 +8,9 @@ import {
   evaluatePassability,
 } from './streetFloodData'
 import { computeFloodAwareRoute } from './detourRouting'
+import { fetchLiveHydrology } from './liveHydrologyClient'
 import FloodMapPanel from './FloodMapPanel'
+import LiveHydrologyPanel from './LiveHydrologyPanel'
 import EmergencyDispatchPanel from './EmergencyDispatchPanel'
 import CommuterAdvisoryPanel from './CommuterAdvisoryPanel'
 import {
@@ -66,6 +68,8 @@ export default function StreetFloodPage({
   const [sortBy, setSortBy] = useState('depth-desc')
   const [viewMode, setViewMode] = useState('split')
   const [routePlan, setRoutePlan] = useState(null)
+  const [liveHydrology, setLiveHydrology] = useState(null)
+  const [isHydrologyLoading, setIsHydrologyLoading] = useState(true)
   const [focusedTarget, setFocusedTarget] = useState(null)
   const [commuterOverride, setCommuterOverride] = useState(null)
   const [mouseOffset, setMouseOffset] = useState({ x: 0, y: 0 })
@@ -107,6 +111,27 @@ export default function StreetFloodPage({
   }, [])
 
   useEffect(() => {
+    const controller = new AbortController()
+    let active = true
+
+    fetchLiveHydrology({ signal: controller.signal })
+      .then((data) => {
+        if (active) setLiveHydrology(data)
+      })
+      .catch(() => {
+        // Keep null/fallback state gracefully
+      })
+      .finally(() => {
+        if (active) setIsHydrologyLoading(false)
+      })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [])
+
+  useEffect(() => {
     if (!route) return undefined
     const controller = new AbortController()
     let active = true
@@ -134,19 +159,34 @@ export default function StreetFloodPage({
 
   const handleRefresh = async () => {
     setIsRefreshing(true)
+    setIsHydrologyLoading(true)
     const baseUrl = import.meta.env.VITE_API_BASE_URL || ''
     try {
-      const res = await fetch(`${baseUrl}/api/flood-levels`)
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const payload = await res.json()
-      if (Array.isArray(payload?.data) && payload.data.length > 0) {
-        setFloodRows(payload.data.map(enrichCorridorWithGeo))
+      const [corridorResult, hydrologyResult] = await Promise.allSettled([
+        fetch(`${baseUrl}/api/flood-levels`).then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`)
+          return res.json()
+        }),
+        fetchLiveHydrology({ forceRefresh: true }),
+      ])
+
+      if (
+        corridorResult.status === 'fulfilled' &&
+        Array.isArray(corridorResult.value?.data) &&
+        corridorResult.value.data.length > 0
+      ) {
+        setFloodRows(corridorResult.value.data.map(enrichCorridorWithGeo))
         setDataSource('live')
+      } else {
+        setDataSource('fallback')
       }
-    } catch {
-      setDataSource('fallback')
+
+      if (hydrologyResult.status === 'fulfilled') {
+        setLiveHydrology(hydrologyResult.value)
+      }
     } finally {
       setIsRefreshing(false)
+      setIsHydrologyLoading(false)
     }
   }
 
@@ -617,6 +657,16 @@ export default function StreetFloodPage({
                 </div>
               </div>
 
+              {/* Live Rainfall & Major River Basin Hydrology */}
+              <LiveHydrologyPanel
+                hydrology={liveHydrology}
+                loading={isHydrologyLoading}
+                lang={lang}
+                onLocateBasin={(target) =>
+                  handleFocusCoords(target.lat, target.lng, target.key)
+                }
+              />
+
               {/* Dedicated Emergency Ambulance Ingress Panel */}
               {isEmergencyVehicle && (
                 <EmergencyDispatchPanel
@@ -726,6 +776,7 @@ export default function StreetFloodPage({
                       floodRows={filteredRows}
                       vehicle={vehicle}
                       routePlan={activeRoutePlan}
+                      hydrology={liveHydrology}
                       resolvedTheme={resolvedTheme}
                       lang={lang}
                       focusedTarget={focusedTarget}

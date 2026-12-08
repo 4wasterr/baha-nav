@@ -1,9 +1,15 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { evaluatePassability } from './streetFloodData'
 import { METRO_HOSPITALS, evaluateHospitalIngress } from './emergencyData'
-import { translateDepthLabel, translatePassability } from '../../i18n/translations'
+import { fetchRainViewerFrames } from './liveHydrologyClient'
+import { SpatialUiIcon } from '../LandingPage/VehicleIcon'
+import {
+  t,
+  translateDepthLabel,
+  translatePassability,
+} from '../../i18n/translations'
 import './FloodMapPanel.css'
 
 const TILE_LIGHT =
@@ -15,6 +21,12 @@ function statusColor(status, isDark) {
   if (status === 'passable') return isDark ? '#4ade80' : '#15803d'
   if (status === 'caution') return isDark ? '#fbbf24' : '#a16207'
   return isDark ? '#f87171' : '#c81e1e'
+}
+
+function riverColor(riskLevel, isDark) {
+  if (riskLevel === 'high') return isDark ? '#f87171' : '#c81e1e'
+  if (riskLevel === 'elevated') return isDark ? '#fbbf24' : '#a16207'
+  return isDark ? '#38bdf8' : '#0284c7'
 }
 
 function buildCorridorPopupNode(row, passability, depthLabel) {
@@ -66,10 +78,32 @@ function buildHospitalPopupNode(hospital, ingressStatus) {
   return wrap
 }
 
+function buildRiverPopupNode(basin) {
+  const wrap = document.createElement('div')
+  wrap.className = 'fmap-popup'
+
+  const title = document.createElement('strong')
+  title.textContent = basin.name
+  wrap.appendChild(title)
+
+  const metric = document.createElement('div')
+  metric.className = 'fmap-popup-metric'
+  metric.textContent = `${basin.currentM3s} m³/s · 7d peak ${basin.peak7dM3s} m³/s`
+  wrap.appendChild(metric)
+
+  const sub = document.createElement('div')
+  sub.className = 'fmap-popup-sub'
+  sub.textContent = `GloFAS (${basin.riskLevel.toUpperCase()} · ${basin.trend})`
+  wrap.appendChild(sub)
+
+  return wrap
+}
+
 export default function FloodMapPanel({
   floodRows,
   vehicle,
   routePlan,
+  hydrology = null,
   resolvedTheme = 'light',
   lang = 'en',
   focusedTarget = null,
@@ -77,9 +111,16 @@ export default function FloodMapPanel({
   const containerRef = useRef(null)
   const mapRef = useRef(null)
   const tileLayerRef = useRef(null)
+  const radarLayerRef = useRef(null)
   const routeLayerRef = useRef(null)
   const floodLayerRef = useRef(null)
+  const riverLayerRef = useRef(null)
   const hospitalLayerRef = useRef(null)
+
+  const [isRadarEnabled, setIsRadarEnabled] = useState(true)
+  const [radarData, setRadarData] = useState(null)
+  const [radarFrameIdx, setRadarFrameIdx] = useState(0)
+  const [isRadarPlaying, setIsRadarPlaying] = useState(false)
 
   const isDark = resolvedTheme === 'dark'
 
@@ -101,12 +142,14 @@ export default function FloodMapPanel({
 
     const routeGroup = L.layerGroup().addTo(map)
     const floodGroup = L.layerGroup().addTo(map)
+    const riverGroup = L.layerGroup().addTo(map)
     const hospitalGroup = L.layerGroup().addTo(map)
 
     mapRef.current = map
     tileLayerRef.current = tileLayer
     routeLayerRef.current = routeGroup
     floodLayerRef.current = floodGroup
+    riverLayerRef.current = riverGroup
     hospitalLayerRef.current = hospitalGroup
 
     const resizeObserver = new ResizeObserver(() => {
@@ -116,15 +159,85 @@ export default function FloodMapPanel({
 
     return () => {
       resizeObserver.disconnect()
+      if (radarLayerRef.current) {
+        map.removeLayer(radarLayerRef.current)
+        radarLayerRef.current = null
+      }
       map.remove()
       mapRef.current = null
       tileLayerRef.current = null
       routeLayerRef.current = null
       floodLayerRef.current = null
+      riverLayerRef.current = null
       hospitalLayerRef.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Fetch RainViewer live radar frames when radar overlay is enabled
+  useEffect(() => {
+    if (!isRadarEnabled || radarData) return undefined
+    const controller = new AbortController()
+    let active = true
+
+    fetchRainViewerFrames({ signal: controller.signal })
+      .then((data) => {
+        if (!active) return
+        setRadarData(data)
+        setRadarFrameIdx(data.latestPastIdx ?? 0)
+      })
+      .catch(() => {
+        // Ignore silent radar fetch failure so base map remains responsive
+      })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [isRadarEnabled, radarData])
+
+  // Sync RainViewer tile overlay onto Leaflet map
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+
+    if (radarLayerRef.current) {
+      map.removeLayer(radarLayerRef.current)
+      radarLayerRef.current = null
+    }
+
+    if (!isRadarEnabled || !radarData?.frames?.length) return
+
+    const frame =
+      radarData.frames[radarFrameIdx] ||
+      radarData.frames[radarData.frames.length - 1]
+    if (!frame?.path) return
+
+    const layer = L.tileLayer(
+      `${radarData.host}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`,
+      {
+        tileSize: 256,
+        opacity: 0.55,
+        zIndex: 350,
+        maxNativeZoom: 7,
+        maxZoom: 19,
+        attribution: '&copy; RainViewer',
+      }
+    )
+    layer.addTo(map)
+    radarLayerRef.current = layer
+  }, [isRadarEnabled, radarData, radarFrameIdx])
+
+  // Animate radar frames smoothly when playback is enabled
+  useEffect(() => {
+    if (!isRadarEnabled || !isRadarPlaying || !radarData?.frames?.length) {
+      return undefined
+    }
+    const timer = setInterval(() => {
+      setRadarFrameIdx((prev) => (prev + 1) % radarData.frames.length)
+    }, 900)
+    return () => clearInterval(timer)
+  }, [isRadarEnabled, isRadarPlaying, radarData])
 
   // Sync map tile theme
   useEffect(() => {
@@ -172,6 +285,29 @@ export default function FloodMapPanel({
       marker.addTo(group)
     }
   }, [floodRows, vehicle.maxSafeCm, isDark, lang])
+
+  // Sync live GloFAS river discharge markers
+  useEffect(() => {
+    const group = riverLayerRef.current
+    if (!group) return
+    group.clearLayers()
+
+    const basins = hydrology?.rivers?.basins
+    if (!Array.isArray(basins) || basins.length === 0) return
+
+    for (const basin of basins) {
+      const color = riverColor(basin.riskLevel, isDark)
+      const marker = L.circleMarker([basin.lat, basin.lng], {
+        radius: 7.5,
+        color: isDark ? '#090b0f' : '#ffffff',
+        weight: 2,
+        fillColor: color,
+        fillOpacity: 0.9,
+      })
+      marker.bindPopup(buildRiverPopupNode(basin))
+      marker.addTo(group)
+    }
+  }, [hydrology, isDark])
 
   // Sync route & safe dry detour bypass polylines
   useEffect(() => {
@@ -256,7 +392,7 @@ export default function FloodMapPanel({
     }
   }, [vehicle.id, vehicle.maxSafeCm, floodRows])
 
-  // Pan to focused corridor or hospital
+  // Pan to focused corridor, river basin, or hospital
   useEffect(() => {
     const map = mapRef.current
     if (!map || !focusedTarget) return
@@ -267,27 +403,84 @@ export default function FloodMapPanel({
     })
   }, [focusedTarget])
 
+  const activeFrame = radarData?.frames?.[radarFrameIdx]
+  const radarTimeLabel = activeFrame?.time
+    ? new Date(activeFrame.time * 1000).toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : null
+
   return (
     <div className="flood-map-shell">
       <div
         ref={containerRef}
         className="flood-map-canvas"
         role="region"
-        aria-label="Metro Manila live flood map"
+        aria-label="Metro Manila live flood and rainfall radar map"
       />
-      <div className="flood-map-legend" aria-hidden="true">
-        <span className="fmap-key">
-          <i className="dot-safe" /> Passable
-        </span>
-        <span className="fmap-key">
-          <i className="dot-caution" /> Caution
-        </span>
-        <span className="fmap-key">
-          <i className="dot-danger" /> Impassable
-        </span>
-        <span className="fmap-key">
-          <i className="line-bypass" /> Dry Bypass
-        </span>
+      <div className="flood-map-legend">
+        <div className="fmap-keys-group" aria-hidden="true">
+          <span className="fmap-key">
+            <i className="dot-safe" /> Passable
+          </span>
+          <span className="fmap-key">
+            <i className="dot-caution" /> Caution
+          </span>
+          <span className="fmap-key">
+            <i className="dot-danger" /> Impassable
+          </span>
+          <span className="fmap-key">
+            <i className="dot-river" /> River
+          </span>
+          <span className="fmap-key">
+            <i className="line-bypass" /> Dry Bypass
+          </span>
+        </div>
+
+        <div className="radar-controls">
+          <button
+            type="button"
+            className={`radar-ctrl-btn ${isRadarEnabled ? 'is-active' : ''}`}
+            aria-pressed={isRadarEnabled}
+            onClick={() => {
+              setIsRadarEnabled((prev) => {
+                if (prev) setIsRadarPlaying(false)
+                return !prev
+              })
+            }}
+          >
+            <SpatialUiIcon name="radar" className="radar-ctrl-icon" />
+            <span>
+              {isRadarEnabled
+                ? t(lang, 'radarToggleOn')
+                : t(lang, 'radarToggleOff')}
+            </span>
+          </button>
+
+          {isRadarEnabled && radarData?.frames?.length > 1 && (
+            <button
+              type="button"
+              className={`radar-ctrl-btn ${isRadarPlaying ? 'is-active' : ''}`}
+              aria-pressed={isRadarPlaying}
+              onClick={() => setIsRadarPlaying((prev) => !prev)}
+            >
+              <SpatialUiIcon
+                name={isRadarPlaying ? 'pause' : 'play'}
+                className="radar-ctrl-icon"
+              />
+              <span>
+                {isRadarPlaying ? t(lang, 'radarPause') : t(lang, 'radarPlay')}
+              </span>
+            </button>
+          )}
+
+          {isRadarEnabled && radarTimeLabel && (
+            <span className="radar-time-badge">
+              {t(lang, 'radarLiveTime', { time: radarTimeLabel })}
+            </span>
+          )}
+        </div>
       </div>
     </div>
   )

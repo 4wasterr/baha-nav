@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    'open_meteo' => [
+        'weather_url' => env('OPEN_METEO_WEATHER_URL', 'https://api.open-meteo.com/v1/forecast'),
+        'flood_url' => env('OPEN_METEO_FLOOD_URL', 'https://flood-api.open-meteo.com/v1/flood'),
+        'weather_cache_minutes' => (int) env('OPEN_METEO_WEATHER_CACHE_MINUTES', 10),
+        'flood_cache_minutes' => (int) env('OPEN_METEO_FLOOD_CACHE_MINUTES', 60),
+        'timeout_seconds' => (int) env('OPEN_METEO_TIMEOUT_SECONDS', 8),
+    ],
+
 ];
