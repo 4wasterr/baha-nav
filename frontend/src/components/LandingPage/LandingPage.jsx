@@ -5,23 +5,35 @@ import VehicleIcon, { SpatialUiIcon } from './VehicleIcon'
 import { VEHICLE_CATEGORIES } from './vehicleData'
 import './LandingPage.css'
 
-export default function LandingPage() {
+export default function LandingPage({
+  initialConfirmedVehicle = null,
+  isRainPaused: controlledRainPaused,
+  onToggleRain,
+  onProceed,
+  headingRef,
+}) {
   const [showVehicleChoices, setShowVehicleChoices] = useState(false)
   const [activeDialogCategory, setActiveDialogCategory] = useState(null)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
-  const [selectedVehicle, setSelectedVehicle] = useState(null)
-  const [confirmedVehicle, setConfirmedVehicle] = useState(null)
+  const [selectedVehicle, setSelectedVehicle] = useState(initialConfirmedVehicle)
+  const [confirmedVehicle, setConfirmedVehicle] = useState(
+    initialConfirmedVehicle
+  )
   const [mouseOffset, setMouseOffset] = useState({ x: 0, y: 0 })
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
     typeof window !== 'undefined'
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
       : false
   )
-  const [isRainPaused, setIsRainPaused] = useState(() =>
+  const [localRainPaused, setLocalRainPaused] = useState(() =>
     typeof window !== 'undefined'
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
       : false
   )
+
+  const isRainPaused = controlledRainPaused ?? localRainPaused
+  const toggleRain =
+    onToggleRain ?? (() => setLocalRainPaused((prev) => !prev))
 
   const choicesPanelId = useId()
   const choicesPanelRef = useRef(null)
@@ -31,13 +43,15 @@ export default function LandingPage() {
     const handleMotionChange = (event) => {
       setPrefersReducedMotion(event.matches)
       if (event.matches) {
-        setIsRainPaused(true)
+        if (controlledRainPaused === undefined) {
+          setLocalRainPaused(true)
+        }
         setMouseOffset({ x: 0, y: 0 })
       }
     }
     motionQuery.addEventListener('change', handleMotionChange)
     return () => motionQuery.removeEventListener('change', handleMotionChange)
-  }, [])
+  }, [controlledRainPaused])
 
   // Synchronize intrinsic height expansion and hidden state for keyboard/AT tree
   useEffect(() => {
@@ -172,7 +186,7 @@ export default function LandingPage() {
             <button
               type="button"
               className="hud-pill hud-motion-btn"
-              onClick={() => setIsRainPaused((prev) => !prev)}
+              onClick={toggleRain}
             >
               <SpatialUiIcon
                 name={isRainPaused ? 'play' : 'pause'}
@@ -202,7 +216,11 @@ export default function LandingPage() {
             </div>
 
             <div className="console-body">
-              <h1 className="hero-spatial-title">
+              <h1
+                ref={headingRef}
+                tabIndex={-1}
+                className="hero-spatial-title"
+              >
                 Navigate Safely Through{' '}
                 <span className="title-gradient-highlight">Flooded Roads</span>
               </h1>
@@ -406,7 +424,11 @@ export default function LandingPage() {
                       type="button"
                       className="spatial-launch-nav-btn"
                       onClick={() => {
-                        setShowVehicleChoices(false)
+                        if (onProceed) {
+                          onProceed(confirmedVehicle)
+                        } else {
+                          setShowVehicleChoices(false)
+                        }
                       }}
                     >
                       <span>Proceed with {confirmedVehicle.name}</span>

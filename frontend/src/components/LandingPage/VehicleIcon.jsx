@@ -137,6 +137,83 @@ export function SpatialUiIcon({ name, className = 'spatial-ui-icon' }) {
           />
         </svg>
       )
+    case 'arrowLeft':
+      return (
+        <svg {...shared}>
+          <path
+            d="M19 12H5m5-5-5 5 5 5"
+            stroke="currentColor"
+            strokeWidth="1.85"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )
+    case 'search':
+      return (
+        <svg {...shared}>
+          <circle cx="11" cy="11" r="6.5" stroke="currentColor" strokeWidth="1.75" />
+          <path
+            d="m16 16 4 4"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+          />
+        </svg>
+      )
+    case 'trendUp':
+      return (
+        <svg {...shared}>
+          <path
+            d="M4 16 10 10l4 4 6-6m-5 0h5v5"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )
+    case 'trendFlat':
+      return (
+        <svg {...shared}>
+          <path
+            d="M4 12h15m-3-3 3 3-3 3"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )
+    case 'trendDown':
+      return (
+        <svg {...shared}>
+          <path
+            d="M4 8l6 6 4-4 6 6m-5 0h5v-5"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )
+    case 'alert':
+      return (
+        <svg {...shared}>
+          <path
+            d="M12 4.2 3.5 19h17L12 4.2Z"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M12 10v4.2M12 16.7h.01"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+          />
+        </svg>
+      )
     default:
       return null
   }

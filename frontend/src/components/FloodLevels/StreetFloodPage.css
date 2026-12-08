@@ -1,0 +1,721 @@
+/* ==========================================================================
+   BAHA-NAV — STREET FLOOD LEVELS & PASSABILITY DASHBOARD
+   ========================================================================== */
+
+@layer components {
+  .hud-nav-cluster {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+  }
+
+  .hud-back-btn {
+    cursor: pointer;
+    color: var(--ink-primary);
+    transition: background-color 0.16s ease, border-color 0.16s ease;
+
+    &:hover:not(:disabled) {
+      background: var(--surface-solid);
+      border-color: var(--border-hover);
+    }
+  }
+
+  .hud-vehicle-pill {
+    color: var(--ink-primary);
+  }
+
+  .hud-vehicle-svg {
+    inline-size: 1.45rem;
+    block-size: 1rem;
+    flex-shrink: 0;
+  }
+
+  /* ------------------------------------------------------------------------
+     Main Dashboard Container
+     ------------------------------------------------------------------------ */
+  .flood-main-stage {
+    flex: 1;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding-block: 1.5rem;
+  }
+
+  .flood-dashboard-panel {
+    position: relative;
+    inline-size: 100%;
+    max-inline-size: 75rem;
+    container-type: inline-size;
+    container-name: flood-dashboard;
+    border-radius: var(--radius-xs);
+    background: var(--surface-panel);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--border-hairline);
+    box-shadow: var(--shadow-soft);
+  }
+
+  .flood-dashboard-body {
+    padding: 1.75rem 1.75rem 2rem;
+  }
+
+  .flood-heading-row {
+    margin-block-end: 1.5rem;
+  }
+
+  .flood-page-title {
+    font-size: clamp(1.75rem, 1.25rem + 1.8vw, 2.5rem);
+    font-weight: 500;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+    margin: 0 0 0.45rem;
+    color: var(--ink-primary);
+
+    &:focus {
+      outline: none;
+    }
+  }
+
+  .flood-page-subtitle {
+    margin: 0;
+    font-size: 0.96rem;
+    text-wrap: pretty;
+    color: var(--ink-secondary);
+    max-inline-size: 62ch;
+  }
+
+  /* ------------------------------------------------------------------------
+     4 Summary KPI Cards
+     ------------------------------------------------------------------------ */
+  .flood-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.85rem;
+    margin-block-end: 1.5rem;
+  }
+
+  @container flood-dashboard (inline-size < 54rem) {
+    .flood-kpi-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  @container flood-dashboard (inline-size < 28rem) {
+    .flood-kpi-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .flood-kpi-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+    padding: 0.95rem 1.1rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-solid);
+    border: 1px solid var(--border-hairline);
+  }
+
+  .kpi-kicker {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+    text-transform: uppercase;
+  }
+
+  .kpi-value {
+    font-size: 1.65rem;
+    font-weight: 600;
+    line-height: 1.15;
+    color: var(--ink-primary);
+
+    &.kpi-vehicle-name {
+      font-size: 1.28rem;
+      padding-block: 0.16rem;
+    }
+  }
+
+  .kpi-meta {
+    font-family: var(--font-mono);
+    font-size: 0.71rem;
+    color: var(--ink-secondary);
+  }
+
+  .kpi-passable .kpi-value {
+    color: var(--signal-safe);
+  }
+
+  .kpi-caution .kpi-value {
+    color: var(--signal-caution);
+  }
+
+  .kpi-impassable .kpi-value {
+    color: var(--signal-danger);
+  }
+
+  /* ------------------------------------------------------------------------
+     Search, Filter & Sort Toolbar
+     ------------------------------------------------------------------------ */
+  .flood-toolbar {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-block-end: 1.25rem;
+    padding: 0.95rem 1.1rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-solid);
+    border: 1px solid var(--border-hairline);
+  }
+
+  .toolbar-search-group,
+  .toolbar-filter-group,
+  .toolbar-select-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .toolbar-search-group {
+    flex: 1 1 16rem;
+  }
+
+  .toolbar-field-label {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+
+  .toolbar-search-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .toolbar-search-icon {
+    position: absolute;
+    inset-inline-start: 0.7rem;
+    inline-size: 0.95rem;
+    block-size: 0.95rem;
+    color: var(--ink-muted);
+    pointer-events: none;
+  }
+
+  .toolbar-search-input {
+    inline-size: 100%;
+    min-block-size: 2.35rem;
+    padding: 0.4rem 0.75rem 0.4rem 2.2rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-hover);
+    color: var(--ink-primary);
+    font-family: inherit;
+    font-size: 0.88rem;
+    transition: border-color 0.16s ease, background-color 0.16s ease;
+
+    &:focus {
+      outline: 2px solid var(--ink-primary);
+      outline-offset: 2px;
+      background: var(--surface-solid);
+    }
+  }
+
+  .status-filter-pills {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+  }
+
+  .status-filter-btn {
+    min-block-size: 2.35rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-solid);
+    color: var(--ink-secondary);
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.16s ease, border-color 0.16s ease,
+      color 0.16s ease;
+
+    &:hover:not(:disabled) {
+      background: var(--surface-hover);
+      border-color: var(--border-hover);
+      color: var(--ink-primary);
+    }
+
+    &.is-selected {
+      background: var(--surface-ink);
+      border-color: var(--surface-ink);
+      color: var(--ink-inverted);
+    }
+  }
+
+  .toolbar-select-pair {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+  }
+
+  .toolbar-select {
+    min-block-size: 2.35rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-solid);
+    color: var(--ink-primary);
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    cursor: pointer;
+
+    &:focus {
+      outline: 2px solid var(--ink-primary);
+      outline-offset: 2px;
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     Responsive Semantic Data Table (Modern Web Guidance)
+     ------------------------------------------------------------------------ */
+  .flood-table-wrapper {
+    overflow: auto;
+    max-inline-size: 100%;
+    max-block-size: min(36rem, 68dvh);
+    container-type: inline-size;
+    container-name: flood-table;
+    background: var(--surface-solid);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-xs);
+
+    &:focus-visible {
+      outline: 2px solid var(--ink-primary);
+      outline-offset: 2px;
+    }
+  }
+
+  .flood-table {
+    inline-size: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    text-align: start;
+
+    --label-2: "Water Level";
+    --label-3: "Trend";
+    --label-5: "Advisory";
+  }
+
+  .flood-table thead {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    background: var(--surface-subtle);
+  }
+
+  .flood-table thead th {
+    padding: 0.75rem 1rem;
+    border-block-end: 1px solid var(--border-hover);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-secondary);
+    white-space: nowrap;
+  }
+
+  .flood-table tbody tr {
+    transition: background-color 0.14s ease;
+
+    &:hover {
+      background: var(--surface-hover);
+
+      .street-row-header {
+        background: var(--surface-hover);
+      }
+    }
+  }
+
+  .flood-table tbody th,
+  .flood-table tbody td {
+    padding: 0.9rem 1rem;
+    border-block-end: 1px solid var(--border-hairline);
+    vertical-align: middle;
+  }
+
+  .flood-table tbody tr:last-child th,
+  .flood-table tbody tr:last-child td {
+    border-block-end: none;
+  }
+
+  .street-row-header {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    background: var(--surface-solid);
+    text-align: start;
+    font-weight: 500;
+    min-inline-size: 14rem;
+  }
+
+  .street-title-line {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-block-end: 0.2rem;
+  }
+
+  .street-node-code {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 500;
+    padding: 0.08rem 0.38rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border-hairline);
+    color: var(--ink-secondary);
+  }
+
+  .street-name {
+    font-size: 0.96rem;
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+
+  .street-meta-line {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+    font-size: 0.8rem;
+    color: var(--ink-secondary);
+  }
+
+  /* Water Level Cell & Threshold Gauge */
+  .water-level-cell {
+    min-inline-size: 12rem;
+  }
+
+  .water-depth-readout {
+    display: flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+    margin-block-end: 0.45rem;
+  }
+
+  .depth-cm {
+    font-family: var(--font-mono);
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+
+  .depth-inches {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--ink-muted);
+  }
+
+  .depth-tier-tag {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--ink-secondary);
+    margin-inline-start: auto;
+  }
+
+  .water-gauge-track {
+    position: relative;
+    inline-size: 100%;
+    block-size: 5px;
+    background: var(--surface-subtle);
+    border-radius: 1px;
+    overflow: visible;
+  }
+
+  .water-gauge-fill {
+    block-size: 100%;
+    border-radius: 1px;
+    background: var(--ink-primary);
+
+    &.status-passable {
+      background: var(--signal-safe);
+    }
+
+    &.status-caution {
+      background: var(--signal-caution);
+    }
+
+    &.status-impassable {
+      background: var(--signal-danger);
+    }
+  }
+
+  .water-gauge-limit-tick {
+    position: absolute;
+    inset-block: -3px;
+    inline-size: 1.5px;
+    background: var(--ink-primary);
+  }
+
+  /* Trend Cell */
+  .trend-cell {
+    white-space: nowrap;
+  }
+
+  .trend-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    font-weight: 500;
+    color: var(--ink-secondary);
+
+    &.trend-rising {
+      color: var(--signal-danger);
+    }
+
+    &.trend-subsiding {
+      color: var(--signal-safe);
+    }
+  }
+
+  .trend-icon {
+    inline-size: 0.9rem;
+    block-size: 0.9rem;
+    flex-shrink: 0;
+  }
+
+  /* Passability Cell */
+  .passability-cell {
+    min-inline-size: 10.5rem;
+  }
+
+  .passability-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    padding: 0.16rem 0.58rem;
+    border-radius: var(--radius-pill);
+    font-family: var(--font-mono);
+    font-size: 0.71rem;
+    font-weight: 500;
+    border: 1px solid var(--border-hairline);
+    margin-block-end: 0.25rem;
+
+    &.status-passable {
+      color: var(--signal-safe);
+      border-color: color-mix(in oklab, var(--signal-safe) 35%, transparent);
+      background: color-mix(in oklab, var(--signal-safe) 8%, #ffffff);
+    }
+
+    &.status-caution {
+      color: var(--signal-caution);
+      border-color: color-mix(in oklab, var(--signal-caution) 35%, transparent);
+      background: color-mix(in oklab, var(--signal-caution) 8%, #ffffff);
+    }
+
+    &.status-impassable {
+      color: var(--signal-danger);
+      border-color: color-mix(in oklab, var(--signal-danger) 35%, transparent);
+      background: color-mix(in oklab, var(--signal-danger) 8%, #ffffff);
+    }
+  }
+
+  .passability-icon {
+    inline-size: 0.78rem;
+    block-size: 0.78rem;
+    flex-shrink: 0;
+  }
+
+  .passability-detail {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--ink-secondary);
+  }
+
+  /* Advisory Cell */
+  .advisory-cell {
+    min-inline-size: 16rem;
+  }
+
+  .advisory-updated {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--ink-muted);
+    margin-block-end: 0.18rem;
+  }
+
+  .advisory-text {
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    color: var(--ink-secondary);
+    max-inline-size: 46ch;
+  }
+
+  /* ------------------------------------------------------------------------
+     Container-Query Stacked Card Layout (< 46rem)
+     ------------------------------------------------------------------------ */
+  @container flood-table (inline-size < 46rem) {
+    .flood-table,
+    .flood-table thead,
+    .flood-table tbody,
+    .flood-table tr,
+    .flood-table th,
+    .flood-table td {
+      display: block;
+    }
+
+    .flood-table thead {
+      display: none;
+    }
+
+    .flood-table tbody {
+      padding: 0.75rem;
+      background: var(--bg-canvas);
+    }
+
+    .flood-table tbody tr {
+      margin-block-end: 0.85rem;
+      border: 1px solid var(--border-hairline);
+      background: var(--surface-solid);
+
+      &:last-child {
+        margin-block-end: 0;
+      }
+    }
+
+    .street-row-header {
+      position: sticky;
+      inset-block-start: 0;
+      inset-inline-start: auto;
+      z-index: 2;
+      background: var(--surface-subtle);
+      border-block-end: 1px solid var(--border-hairline);
+      min-inline-size: 0;
+    }
+
+    .flood-table tbody td {
+      padding: 0.75rem 1rem;
+      min-inline-size: 0;
+    }
+
+    .flood-table tbody td:nth-child(2)::before {
+      content: var(--label-2);
+    }
+
+    .flood-table tbody td:nth-child(3)::before {
+      content: var(--label-3);
+    }
+
+    .flood-table tbody td:nth-child(4)::before {
+      content: var(--label-4);
+    }
+
+    .flood-table tbody td:nth-child(5)::before {
+      content: var(--label-5);
+    }
+
+    .flood-table tbody td::before {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-block-end: 0.35rem;
+    }
+  }
+
+  /* Empty State */
+  .flood-empty-state {
+    padding: 2.5rem 1.5rem;
+    text-align: center;
+    background: var(--surface-solid);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-xs);
+
+    & p {
+      margin: 0 0 1rem;
+      color: var(--ink-secondary);
+      font-size: 0.94rem;
+    }
+  }
+
+  .flood-reset-btn {
+    min-block-size: 2.35rem;
+    padding: 0.45rem 1rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hover);
+    background: var(--surface-solid);
+    color: var(--ink-primary);
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var(--surface-subtle);
+    }
+  }
+
+  /* Responsive & Coarse Pointer */
+  @media (max-width: 56rem) {
+    .flood-dashboard-body {
+      padding: 1.25rem 1rem 1.5rem;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .flood-toolbar button,
+    .flood-toolbar select,
+    .flood-empty-state button {
+      min-block-size: 2.75rem;
+    }
+  }
+
+  /* Forced Colors Mode */
+  @media (forced-colors: active) {
+    .flood-dashboard-panel,
+    .flood-kpi-card,
+    .flood-toolbar,
+    .flood-table-wrapper,
+    .flood-empty-state {
+      border: 1px solid CanvasText;
+      background: Canvas;
+      color: CanvasText;
+    }
+
+    .status-filter-btn,
+    .flood-reset-btn,
+    .toolbar-select,
+    .toolbar-search-input {
+      border: 1px solid ButtonBorder;
+    }
+
+    .status-filter-btn.is-selected {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
+
+    .passability-badge {
+      border: 1px solid CanvasText;
+      color: CanvasText;
+    }
+  }
+}

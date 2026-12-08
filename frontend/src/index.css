@@ -31,6 +31,9 @@
     --border-active: #14171a;
     --border-grid: rgb(20 23 26 / 0.045);
 
+    --signal-safe: #15803d;
+    --signal-caution: #a16207;
+    --signal-danger: #c81e1e;
     --signal-emergency: #c81e1e;
 
     --font-display: 'Space Grotesk', 'Bahnschrift', 'Helvetica Neue', system-ui,
@@ -79,5 +82,13 @@
   :where(button, a:any-link):focus-visible {
     outline: 2px solid var(--ink-primary);
     outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+      animation: none !important;
+    }
   }
 }

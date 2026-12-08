@@ -403,6 +403,10 @@
     margin: 0 auto 1rem;
     max-inline-size: 20ch;
     color: var(--ink-primary);
+
+    &:focus {
+      outline: none;
+    }
   }
 
   .title-gradient-highlight {
