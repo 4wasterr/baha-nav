@@ -17,6 +17,14 @@
     z-index: 1;
   }
 
+  .fmap-base-tile {
+    filter: grayscale(0.42) brightness(1.03) contrast(0.96);
+  }
+
+  .flood-map-shell.is-dark .fmap-base-tile {
+    filter: invert(1) hue-rotate(180deg) brightness(0.88) contrast(0.92) saturate(0.55);
+  }
+
   .flood-map-legend {
     display: flex;
     align-items: center;

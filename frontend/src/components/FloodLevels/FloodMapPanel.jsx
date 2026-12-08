@@ -12,10 +12,7 @@ import {
 } from '../../i18n/translations'
 import './FloodMapPanel.css'
 
-const TILE_LIGHT =
-  'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
-const TILE_DARK =
-  'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+const TILE_OSM = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 
 function statusColor(status, isDark) {
   if (status === 'passable') return isDark ? '#4ade80' : '#15803d'
@@ -110,7 +107,6 @@ export default function FloodMapPanel({
 }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
-  const tileLayerRef = useRef(null)
   const radarLayerRef = useRef(null)
   const routeLayerRef = useRef(null)
   const floodLayerRef = useRef(null)
@@ -135,8 +131,13 @@ export default function FloodMapPanel({
       zoomControl: true,
     })
 
-    const tileLayer = L.tileLayer(isDark ? TILE_DARK : TILE_LIGHT, {
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
+    const radarPane = map.createPane('radarPane')
+    radarPane.style.zIndex = '350'
+    radarPane.style.pointerEvents = 'none'
+
+    L.tileLayer(TILE_OSM, {
+      attribution: '&copy; OpenStreetMap contributors',
+      className: 'fmap-base-tile',
       maxZoom: 19,
     }).addTo(map)
 
@@ -146,7 +147,6 @@ export default function FloodMapPanel({
     const hospitalGroup = L.layerGroup().addTo(map)
 
     mapRef.current = map
-    tileLayerRef.current = tileLayer
     routeLayerRef.current = routeGroup
     floodLayerRef.current = floodGroup
     riverLayerRef.current = riverGroup
@@ -165,13 +165,11 @@ export default function FloodMapPanel({
       }
       map.remove()
       mapRef.current = null
-      tileLayerRef.current = null
       routeLayerRef.current = null
       floodLayerRef.current = null
       riverLayerRef.current = null
       hospitalLayerRef.current = null
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Fetch RainViewer live radar frames when radar overlay is enabled
@@ -216,6 +214,7 @@ export default function FloodMapPanel({
     const layer = L.tileLayer(
       `${radarData.host}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`,
       {
+        pane: 'radarPane',
         tileSize: 256,
         opacity: 0.55,
         zIndex: 350,
@@ -238,13 +237,6 @@ export default function FloodMapPanel({
     }, 900)
     return () => clearInterval(timer)
   }, [isRadarEnabled, isRadarPlaying, radarData])
-
-  // Sync map tile theme
-  useEffect(() => {
-    const tileLayer = tileLayerRef.current
-    if (!tileLayer) return
-    tileLayer.setUrl(isDark ? TILE_DARK : TILE_LIGHT)
-  }, [isDark])
 
   // Sync flooded corridor polylines & sensor pins
   useEffect(() => {
@@ -412,7 +404,7 @@ export default function FloodMapPanel({
     : null
 
   return (
-    <div className="flood-map-shell">
+    <div className={`flood-map-shell ${isDark ? 'is-dark' : ''}`}>
       <div
         ref={containerRef}
         className="flood-map-canvas"
