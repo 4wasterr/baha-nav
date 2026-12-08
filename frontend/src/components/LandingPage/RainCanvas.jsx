@@ -31,44 +31,44 @@ export default function RainCanvas({ mouseOffset = { x: 0, y: 0 }, paused = fals
 
     configureSize()
 
-    // Multi-layered architectural dark-ink rain (depth layers: 0 = far, 1 = mid, 2 = near)
-    const dropCount = Math.min(180, Math.floor((width * height) / 7600))
+    // Multi-layered whisper-light slate rain (depth layers: 0 = far, 1 = mid, 2 = near)
+    const dropCount = Math.min(160, Math.floor((width * height) / 8400))
     const drops = Array.from({ length: dropCount }, () => createDrop(width, height, true))
     const ripples = []
 
     function createDrop(w, h, randomY = false) {
       const layer = Math.random() < 0.2 ? 2 : Math.random() < 0.6 ? 1 : 0
-      const speedBase = layer === 2 ? 15.5 : layer === 1 ? 11 : 7.5
-      const lengthBase = layer === 2 ? 30 : layer === 1 ? 20 : 12
-      const alphaBase = layer === 2 ? 0.18 : layer === 1 ? 0.12 : 0.08
+      const speedBase = layer === 2 ? 14.5 : layer === 1 ? 10.5 : 7
+      const lengthBase = layer === 2 ? 28 : layer === 1 ? 19 : 11
+      const alphaBase = layer === 2 ? 0.11 : layer === 1 ? 0.075 : 0.045
 
       return {
         x: Math.random() * (w + 300) - 150,
         y: randomY ? Math.random() * h : -Math.random() * 120 - 30,
         layer,
-        speedY: speedBase + Math.random() * 4.5,
-        speedX: -1.3 - layer * 0.35,
-        length: lengthBase + Math.random() * 10,
-        thickness: layer === 2 ? 1.35 : layer === 1 ? 1 : 0.7,
-        alpha: alphaBase + Math.random() * 0.06,
+        speedY: speedBase + Math.random() * 4,
+        speedX: -1.1 - layer * 0.3,
+        length: lengthBase + Math.random() * 9,
+        thickness: layer === 2 ? 1.15 : layer === 1 ? 0.9 : 0.65,
+        alpha: alphaBase + Math.random() * 0.03,
       }
     }
 
     function spawnRipple(x, y, layer) {
-      if (ripples.length > 36) return
+      if (ripples.length > 32) return
       ripples.push({
         x,
         y,
         radius: 1,
-        maxRadius: layer === 2 ? 22 + Math.random() * 12 : 12 + Math.random() * 8,
-        alpha: layer === 2 ? 0.18 : 0.11,
-        speed: layer === 2 ? 0.55 : 0.4,
+        maxRadius: layer === 2 ? 20 + Math.random() * 12 : 12 + Math.random() * 7,
+        alpha: layer === 2 ? 0.1 : 0.06,
+        speed: layer === 2 ? 0.5 : 0.38,
       })
     }
 
     const drawStaticFrame = () => {
       ctx.clearRect(0, 0, width, height)
-      ctx.lineCap = 'square'
+      ctx.lineCap = 'round'
       for (let i = 0; i < drops.length; i++) {
         const d = drops[i]
         const grad = ctx.createLinearGradient(
@@ -77,9 +77,9 @@ export default function RainCanvas({ mouseOffset = { x: 0, y: 0 }, paused = fals
           d.x + d.speedX * 1.5,
           d.y + d.length
         )
-        grad.addColorStop(0, 'rgba(10, 10, 10, 0)')
-        grad.addColorStop(0.55, `rgba(10, 10, 10, ${d.alpha * 0.6})`)
-        grad.addColorStop(1, `rgba(10, 10, 10, ${d.alpha})`)
+        grad.addColorStop(0, 'rgba(20, 23, 26, 0)')
+        grad.addColorStop(0.55, `rgba(20, 23, 26, ${d.alpha * 0.6})`)
+        grad.addColorStop(1, `rgba(20, 23, 26, ${d.alpha})`)
 
         ctx.strokeStyle = grad
         ctx.lineWidth = d.thickness
@@ -93,13 +93,12 @@ export default function RainCanvas({ mouseOffset = { x: 0, y: 0 }, paused = fals
     const render = () => {
       ctx.clearRect(0, 0, width, height)
 
-      const parallaxX = mouseRef.current.x * 10
+      const parallaxX = mouseRef.current.x * 8
 
-      // Subtle dark-ink elliptical ripples on lower ground plane
       for (let i = ripples.length - 1; i >= 0; i--) {
         const r = ripples[i]
         r.radius += r.speed
-        r.alpha -= 0.0045
+        r.alpha -= 0.0025
 
         if (r.alpha <= 0 || r.radius >= r.maxRadius) {
           ripples.splice(i, 1)
@@ -109,7 +108,7 @@ export default function RainCanvas({ mouseOffset = { x: 0, y: 0 }, paused = fals
         ctx.save()
         ctx.beginPath()
         ctx.ellipse(
-          r.x + parallaxX * 0.4,
+          r.x + parallaxX * 0.35,
           r.y,
           r.radius,
           r.radius * 0.28,
@@ -117,17 +116,16 @@ export default function RainCanvas({ mouseOffset = { x: 0, y: 0 }, paused = fals
           0,
           Math.PI * 2
         )
-        ctx.strokeStyle = `rgba(10, 10, 10, ${r.alpha * 0.65})`
-        ctx.lineWidth = 1
+        ctx.strokeStyle = `rgba(20, 23, 26, ${r.alpha})`
+        ctx.lineWidth = 0.9
         ctx.stroke()
         ctx.restore()
       }
 
-      // Crisp architectural ink raindrops
-      ctx.lineCap = 'square'
+      ctx.lineCap = 'round'
       for (let i = 0; i < drops.length; i++) {
         const d = drops[i]
-        const layerParallax = (d.layer + 1) * 0.28 * parallaxX
+        const layerParallax = (d.layer + 1) * 0.25 * parallaxX
         const drawX = d.x + layerParallax
         const drawY = d.y
 
@@ -137,9 +135,9 @@ export default function RainCanvas({ mouseOffset = { x: 0, y: 0 }, paused = fals
           drawX + d.speedX * 1.5,
           drawY + d.length
         )
-        grad.addColorStop(0, 'rgba(10, 10, 10, 0)')
-        grad.addColorStop(0.55, `rgba(10, 10, 10, ${d.alpha * 0.65})`)
-        grad.addColorStop(1, `rgba(10, 10, 10, ${d.alpha})`)
+        grad.addColorStop(0, 'rgba(20, 23, 26, 0)')
+        grad.addColorStop(0.55, `rgba(20, 23, 26, ${d.alpha * 0.65})`)
+        grad.addColorStop(1, `rgba(20, 23, 26, ${d.alpha})`)
 
         ctx.strokeStyle = grad
         ctx.lineWidth = d.thickness
@@ -152,7 +150,7 @@ export default function RainCanvas({ mouseOffset = { x: 0, y: 0 }, paused = fals
         d.y += d.speedY
 
         const groundZone = height * (0.74 + d.layer * 0.07)
-        if (d.y > groundZone && Math.random() < 0.14) {
+        if (d.y > groundZone && Math.random() < 0.12) {
           spawnRipple(d.x, d.y, d.layer)
         }
 

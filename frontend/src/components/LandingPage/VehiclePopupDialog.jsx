@@ -110,11 +110,16 @@ export default function VehiclePopupDialog({
           className="spatial-modal-window"
           style={{ '--dialog-accent': category.accent }}
         >
+          <span className="fui-bracket top-left" aria-hidden="true" />
+          <span className="fui-bracket top-right" aria-hidden="true" />
+          <span className="fui-bracket bottom-left" aria-hidden="true" />
+          <span className="fui-bracket bottom-right" aria-hidden="true" />
+
           <div className="spatial-modal-header">
             <div className="spatial-modal-title-group">
               <span className="spatial-modal-kicker">
                 <span className="kicker-dot" aria-hidden="true" />
-                {category.code} // {category.title.toUpperCase()}
+                {category.code} · {category.title}
               </span>
               <h1 id={titleId} className="spatial-modal-title">
                 {category.dialogTitle}
@@ -162,7 +167,7 @@ export default function VehiclePopupDialog({
                     {isSelected && (
                       <span className="selected-check-badge">
                         <SpatialUiIcon name="check" className="inline-check-icon" />
-                        <span>ACTIVE</span>
+                        <span>Active</span>
                       </span>
                     )}
                   </div>
@@ -188,17 +193,15 @@ export default function VehiclePopupDialog({
             <div className="modal-selection-status">
               {hasValidSelection ? (
                 <>
-                  <span className="status-label">PROFILE //</span>
-                  <strong className="status-value">
-                    {selectedVehicle.name.toUpperCase()}
-                  </strong>
+                  <span className="status-label">Selected:</span>
+                  <strong className="status-value">{selectedVehicle.name}</strong>
                   <span className="status-clearance">
-                    [{selectedVehicle.clearance}]
+                    ({selectedVehicle.clearance})
                   </span>
                 </>
               ) : (
                 <span className="status-placeholder">
-                  SELECT A VEHICLE PROFILE ABOVE TO CALIBRATE ROUTING
+                  Select a vehicle profile above to calibrate routing
                 </span>
               )}
             </div>
@@ -209,7 +212,7 @@ export default function VehiclePopupDialog({
                 className="spatial-btn-secondary"
                 onClick={requestClose}
               >
-                BACK
+                Back
               </button>
               <button
                 type="button"
@@ -220,7 +223,7 @@ export default function VehiclePopupDialog({
                   requestClose()
                 }}
               >
-                CONFIRM VEHICLE
+                Confirm Vehicle
               </button>
             </div>
           </div>

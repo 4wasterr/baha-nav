@@ -123,21 +123,20 @@ export default function LandingPage() {
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
     >
-      {/* Layer 1: Architectural Hairline & Wireframe Backdrop */}
+      {/* Layer 1: Whisper-Faint Technical Target Markers & Hairlines */}
       <div className="spatial-sky-backdrop" aria-hidden="true">
-        <div className="brutal-frame-accent frame-top-right" />
-        <div className="brutal-frame-accent frame-mid-right">
-          <span className="brutal-overlap-square" />
-        </div>
-        <div className="brutal-dot-cluster" />
+        <span className="fui-target-node node-top-left" />
+        <span className="fui-target-node node-top-right" />
+        <span className="fui-target-node node-bottom-right" />
+        <span className="fui-hairline-crosshair" />
       </div>
 
-      {/* Layer 2: 3D Perspective Wireframe Topography & Radar Grid */}
+      {/* Layer 2: 3D Perspective Coordinate Grid & Concentric Radar Arcs */}
       <div className="spatial-perspective-stage" aria-hidden="true">
         <div
           className="spatial-holo-grid"
           style={{
-            transform: `rotateX(68deg) translate3d(${effectiveOffset.x * -12}px, 0, 0)`,
+            transform: `rotateX(68deg) translate3d(${effectiveOffset.x * -10}px, 0, 0)`,
           }}
         >
           <div className="spatial-radar-ring ring-1" />
@@ -146,26 +145,29 @@ export default function LandingPage() {
         </div>
       </div>
 
-      {/* Layer 3: Architectural Ink Rain & Surface Ripple Canvas */}
+      {/* Layer 3: Subtle Atmospheric Rain & Surface Ripple Canvas */}
       <RainCanvas mouseOffset={effectiveOffset} paused={isRainPaused} />
 
-      {/* Layer 4: Foreground Cyber-Brutalist Interface Shell */}
+      {/* Layer 4: Minimalist Foreground Technical HUD Shell */}
       <div className="spatial-ui-shell">
         <header className="spatial-hud-topbar">
           <div className="hud-brand-pill">
             <span className="hud-pulse-dot" aria-hidden="true" />
-            <span className="hud-brand-code">BAHA-NAV // SYS_01</span>
-            <span className="hud-online-capsule">ONLINE</span>
+            <span className="hud-brand-code">BAHA-NAV</span>
+            <span className="hud-brand-divider" aria-hidden="true">
+              /
+            </span>
+            <span className="hud-online-capsule">01 · Online</span>
           </div>
 
           <div className="hud-telemetry-pills">
             <div className="hud-pill weather-pill">
               <SpatialUiIcon name="rainCloud" className="hud-pill-icon" />
-              <span>PRECIPITATION // HEAVY</span>
+              <span>Precipitation · Heavy</span>
             </div>
             <div className="hud-pill sensor-pill">
               <SpatialUiIcon name="radar" className="hud-pill-icon" />
-              <span>TELEMETRY // LIVE</span>
+              <span>Telemetry · Live</span>
             </div>
             <button
               type="button"
@@ -176,41 +178,27 @@ export default function LandingPage() {
                 name={isRainPaused ? 'play' : 'pause'}
                 className="hud-pill-icon"
               />
-              <span>{isRainPaused ? 'PLAY RAIN' : 'PAUSE RAIN'}</span>
+              <span>{isRainPaused ? 'Play Rain' : 'Pause Rain'}</span>
             </button>
           </div>
         </header>
 
-        {/* Main Center Cyber-Brutalist Console */}
+        {/* Main Center Minimalist Aerospace FUI Console */}
         <main className="spatial-center-stage">
           <section className="spatial-hero-console">
-            {/* Corner Registration Marks */}
-            <span className="corner-crosshair top-left" aria-hidden="true">
-              +
-            </span>
-            <span className="corner-crosshair top-right" aria-hidden="true">
-              +
-            </span>
-            <span className="corner-crosshair bottom-left" aria-hidden="true">
-              +
-            </span>
-            <span className="corner-crosshair bottom-right" aria-hidden="true">
-              +
-            </span>
+            {/* Delicate Corner L-Bracket Accents */}
+            <span className="fui-bracket top-left" aria-hidden="true" />
+            <span className="fui-bracket top-right" aria-hidden="true" />
+            <span className="fui-bracket bottom-left" aria-hidden="true" />
+            <span className="fui-bracket bottom-right" aria-hidden="true" />
 
-            {/* Cyber-Brutalist Top Technical Strip */}
+            {/* Whisper-Thin Top Metadata Divider */}
             <div className="console-telemetry-strip">
-              <div className="telemetry-strip-left">
-                <span className="notched-bar" aria-hidden="true" />
-                <span className="telemetry-node-code">NODE // PH-MNL-01</span>
-              </div>
-              <div className="telemetry-strip-right">
-                <span className="hero-spatial-badge">
-                  <SpatialUiIcon name="waves" className="badge-wave-icon" />
-                  <span>PORTAL // FLOOD ADVISORY</span>
-                </span>
-                <span className="strip-dot-matrix" aria-hidden="true" />
-              </div>
+              <span className="hero-spatial-badge">
+                <SpatialUiIcon name="waves" className="badge-wave-icon" />
+                <span>USER NAVIGATION PORTAL · REAL-TIME ADVISORY</span>
+              </span>
+              <span className="telemetry-node-code">PH-MNL-01</span>
             </div>
 
             <div className="console-body">
@@ -245,8 +233,8 @@ export default function LandingPage() {
                     <span className="btn-main-label">Select Your Vehicle</span>
                     <span className="btn-sub-label">
                       {confirmedVehicle
-                        ? `ACTIVE: ${confirmedVehicle.name.toUpperCase()} (${confirmedVehicle.category.toUpperCase()})`
-                        : 'PRIVATE // PUBLIC COMMUTING // EMERGENCY AMBULANCE'}
+                        ? `Current: ${confirmedVehicle.name} (${confirmedVehicle.category})`
+                        : 'Private · Public Commuting · Emergency Ambulance'}
                     </span>
                   </span>
                   <span
@@ -271,10 +259,10 @@ export default function LandingPage() {
                 <div className="choices-panel-inner">
                   <div className="choices-panel-header">
                     <span className="choices-step-tag">
-                      [01] VEHICLE CLASSIFICATION MATRIX
+                      VEHICLE CLASSIFICATION
                     </span>
                     <span className="choices-instruction">
-                      Select a vehicle module below to calibrate flood clearance
+                      Select a category below to calibrate flood clearance
                     </span>
                   </div>
 
@@ -334,7 +322,7 @@ export default function LandingPage() {
                             ))}
                             {category.vehicles.length > 4 && (
                               <span className="preview-chip more-chip">
-                                +{category.vehicles.length - 4} MORE
+                                +{category.vehicles.length - 4} more
                               </span>
                             )}
                           </div>
@@ -342,8 +330,8 @@ export default function LandingPage() {
                           <div className="cat-card-action-bar">
                             <span>
                               {category.hasDialog
-                                ? 'OPEN OPTIONS'
-                                : 'ACTIVATE PRIORITY'}
+                                ? 'Open Options'
+                                : 'Activate Priority'}
                             </span>
                             <span className="action-arrow" aria-hidden="true">
                               <SpatialUiIcon
@@ -411,7 +399,7 @@ export default function LandingPage() {
                           }
                         }}
                       >
-                        CHANGE TYPE
+                        Change Type
                       </button>
                     )}
                     <button
@@ -421,7 +409,7 @@ export default function LandingPage() {
                         setShowVehicleChoices(false)
                       }}
                     >
-                      <span>PROCEED // {confirmedVehicle.name.toUpperCase()}</span>
+                      <span>Proceed with {confirmedVehicle.name}</span>
                       <SpatialUiIcon
                         name="arrowUpRight"
                         className="inline-arrow-icon"
@@ -434,18 +422,18 @@ export default function LandingPage() {
           </section>
         </main>
 
-        {/* Bottom Spatial Depth Telemetry Bar */}
+        {/* Bottom Minimalist Clearance Legend */}
         <footer className="spatial-hud-footer">
           <div className="footer-depth-legend">
-            <span className="legend-title">CLEARANCE SCALE //</span>
+            <span className="legend-title">Clearance Scale</span>
             <span className="depth-chip safe">
-              <i aria-hidden="true" /> SAFE: 0–15 CM (PASSABLE ALL)
+              <i aria-hidden="true" /> 0–15 cm Safe (Passable All)
             </span>
             <span className="depth-chip moderate">
-              <i aria-hidden="true" /> MODERATE: 15–45 CM (SUV / JEEP / VAN)
+              <i aria-hidden="true" /> 15–45 cm Moderate (SUV / Jeep / Van)
             </span>
             <span className="depth-chip deep">
-              <i aria-hidden="true" /> DEEP: 45–70 CM (PICK-UP / BUS / TRUCK / EMERGENCY)
+              <i aria-hidden="true" /> 45–70 cm Deep (Pick-up / Bus / Truck / Emergency)
             </span>
           </div>
         </footer>

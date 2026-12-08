@@ -1,5 +1,5 @@
 /* ==========================================================================
-   BAHA-NAV — WHITE CYBER-BRUTALIST TECHNICAL HUD & RAIN ENVIRONMENT
+   BAHA-NAV — MINIMALIST WHITE TECHNICAL / AEROSPACE FUI
    ========================================================================== */
 
 @layer components {
@@ -8,22 +8,46 @@
     inline-size: 100%;
     min-block-size: 100dvh;
     overflow-x: hidden;
-    background-color: var(--bg-canvas);
-    background-image: radial-gradient(
-        circle,
-        rgb(10 10 10 / 0.11) 1px,
-        transparent 1px
-      ),
-      linear-gradient(to right, var(--border-grid) 1px, transparent 1px),
-      linear-gradient(to bottom, var(--border-grid) 1px, transparent 1px);
-    background-size: 24px 24px, 96px 96px, 96px 96px;
+    background: radial-gradient(
+        circle at 50% 35%,
+        #ffffff 0%,
+        var(--bg-canvas) 58%,
+        var(--bg-canvas-edge) 100%
+      );
+    background-attachment: fixed;
     color: var(--ink-primary);
     display: flex;
     flex-direction: column;
   }
 
+  /* Subtle 48px coordinate grid overlay */
+  .spatial-landing-root::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background-image: linear-gradient(
+        to right,
+        var(--border-grid) 1px,
+        transparent 1px
+      ),
+      linear-gradient(to bottom, var(--border-grid) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(
+      ellipse 80% 70% at 50% 45%,
+      rgb(0 0 0 / 0.85) 20%,
+      transparent 100%
+    );
+    -webkit-mask-image: radial-gradient(
+      ellipse 80% 70% at 50% 45%,
+      rgb(0 0 0 / 0.85) 20%,
+      transparent 100%
+    );
+  }
+
   /* ------------------------------------------------------------------------
-     Layer 1: Architectural Hairlines & Wireframe Accents
+     Layer 1: Whisper-Faint Target Nodes & Hairline Crosshairs
      ------------------------------------------------------------------------ */
   .spatial-sky-backdrop {
     position: fixed;
@@ -33,58 +57,68 @@
     overflow: hidden;
   }
 
-  .brutal-frame-accent {
+  .fui-target-node {
     position: absolute;
-    border: 1px solid rgb(10 10 10 / 0.22);
-    background: transparent;
-  }
+    inline-size: 18px;
+    block-size: 18px;
+    border: 1px solid rgb(20 23 26 / 0.14);
+    display: flex;
+    align-items: center;
+    justify-content: center;
 
-  .frame-top-right {
-    inline-size: 180px;
-    block-size: 96px;
-    inset-block-start: -1px;
-    inset-inline-end: 6vw;
-  }
+    &::after {
+      content: '';
+      inline-size: 2px;
+      block-size: 2px;
+      border-radius: 50%;
+      background: rgb(20 23 26 / 0.4);
+    }
 
-  .frame-mid-right {
-    inline-size: 140px;
-    block-size: 140px;
-    inset-block-start: 28%;
-    inset-inline-end: 5vw;
-    display: none;
+    &.node-top-left {
+      inset-block-start: 14%;
+      inset-inline-start: 8vw;
+    }
 
-    @media (min-width: 74rem) {
-      display: block;
+    &.node-top-right {
+      inset-block-start: 22%;
+      inset-inline-end: 10vw;
+    }
+
+    &.node-bottom-right {
+      inset-block-end: 16%;
+      inset-inline-end: 7vw;
     }
   }
 
-  .brutal-overlap-square {
+  .fui-hairline-crosshair {
     position: absolute;
-    inline-size: 56px;
-    block-size: 56px;
-    inset-block-end: -22px;
-    inset-inline-start: -22px;
-    border: 1px solid rgb(10 10 10 / 0.35);
-    background: var(--surface-ink);
-  }
+    inset-block-end: 18%;
+    inset-inline-start: 7vw;
+    inline-size: 16px;
+    block-size: 16px;
 
-  .brutal-dot-cluster {
-    position: absolute;
-    inset-block-end: 96px;
-    inset-inline-start: 4vw;
-    inline-size: 120px;
-    block-size: 96px;
-    background-image: radial-gradient(
-      circle,
-      rgb(10 10 10 / 0.35) 1.5px,
-      transparent 1.5px
-    );
-    background-size: 18px 18px;
-    opacity: 0.45;
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      background: rgb(20 23 26 / 0.18);
+    }
+
+    &::before {
+      inset-block-start: 50%;
+      inset-inline: 0;
+      block-size: 1px;
+    }
+
+    &::after {
+      inset-inline-start: 50%;
+      inset-block: 0;
+      inline-size: 1px;
+    }
   }
 
   /* ------------------------------------------------------------------------
-     Layer 2: 3D Perspective Wireframe Topography & Radar
+     Layer 2: 3D Perspective Coordinate Grid & Concentric Radar Arcs
      ------------------------------------------------------------------------ */
   .spatial-perspective-stage {
     position: fixed;
@@ -104,19 +138,19 @@
     transform-origin: center bottom;
     background-image: linear-gradient(
         to right,
-        rgb(10 10 10 / 0.085) 1px,
+        rgb(20 23 26 / 0.04) 1px,
         transparent 1px
       ),
-      linear-gradient(to bottom, rgb(10 10 10 / 0.085) 1px, transparent 1px);
+      linear-gradient(to bottom, rgb(20 23 26 / 0.04) 1px, transparent 1px);
     background-size: 64px 64px;
     mask-image: radial-gradient(
       ellipse 65% 65% at 50% 75%,
-      rgb(0 0 0 / 0.9) 10%,
+      rgb(0 0 0 / 0.85) 10%,
       transparent 75%
     );
     -webkit-mask-image: radial-gradient(
       ellipse 65% 65% at 50% 75%,
-      rgb(0 0 0 / 0.9) 10%,
+      rgb(0 0 0 / 0.85) 10%,
       transparent 75%
     );
     position: relative;
@@ -128,11 +162,11 @@
   .spatial-radar-ring {
     position: absolute;
     border-radius: 50%;
-    border: 1px solid rgb(10 10 10 / 0.14);
-    opacity: 0.45;
+    border: 1px solid rgb(20 23 26 / 0.065);
+    opacity: 0.55;
 
     @media (prefers-reduced-motion: no-preference) {
-      animation: spatialPulseRing 8s infinite ease-in-out;
+      animation: spatialPulseRing 9s infinite ease-in-out;
     }
   }
 
@@ -144,17 +178,17 @@
   .ring-2 {
     inline-size: 680px;
     block-size: 680px;
-    animation-delay: -2.6s;
+    animation-delay: -3s;
   }
 
   .ring-3 {
     inline-size: 1020px;
     block-size: 1020px;
-    animation-delay: -5.2s;
+    animation-delay: -6s;
   }
 
   /* ------------------------------------------------------------------------
-     Layer 3: Architectural Ink Rain Canvas
+     Layer 3: Atmospheric Ink Rain Canvas
      ------------------------------------------------------------------------ */
   .spatial-rain-canvas {
     position: fixed;
@@ -166,7 +200,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     Layer 4: Foreground Cyber-Brutalist Shell
+     Layer 4: Minimalist Foreground Technical HUD Shell
      ------------------------------------------------------------------------ */
   .spatial-ui-shell {
     position: relative;
@@ -178,7 +212,7 @@
     padding: 1.5rem 2rem;
   }
 
-  /* Top Technical HUD Bar */
+  /* Top Minimalist HUD Bar */
   .spatial-hud-topbar {
     display: flex;
     align-items: center;
@@ -194,77 +228,112 @@
   .hud-pill {
     display: inline-flex;
     align-items: center;
-    gap: 0.55rem;
-    min-block-size: 2.375rem;
-    padding: 0.45rem 0.9rem;
-    border-radius: 0;
-    background: var(--surface-paper);
-    border: 1.5px solid var(--border-strong);
-    box-shadow: var(--shadow-brutal-sm);
-    color: var(--ink-primary);
+    gap: 0.5rem;
+    min-block-size: 2.25rem;
+    padding: 0.4rem 0.85rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-panel);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border-hairline);
+    color: var(--ink-secondary);
     font-family: var(--font-mono);
-    font-size: 0.75rem;
-    letter-spacing: 0.06em;
-    font-weight: 700;
-  }
-
-  .hud-online-capsule {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.12rem 0.6rem;
-    border-radius: 999px;
-    background: var(--surface-ink);
-    color: var(--ink-inverted);
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-  }
-
-  .hud-pill-icon {
-    inline-size: 0.95rem;
-    block-size: 0.95rem;
-    flex-shrink: 0;
-    color: currentColor;
-  }
-
-  .hud-motion-btn {
-    cursor: pointer;
-    transition: background-color 0.14s ease, color 0.14s ease,
-      transform 0.14s ease, box-shadow 0.14s ease;
-
-    &:hover:not(:disabled) {
-      background: var(--surface-ink);
-      color: var(--ink-inverted);
-      transform: translate(-1px, -1px);
-      box-shadow: 4px 4px 0 var(--border-strong);
-    }
-  }
-
-  .hud-pulse-dot {
-    inline-size: 0.5rem;
-    block-size: 0.5rem;
-    border-radius: 50%;
-    background: var(--ink-primary);
-
-    @media (prefers-reduced-motion: no-preference) {
-      animation: pulseDot 2.2s infinite;
-    }
+    font-size: 0.72rem;
+    letter-spacing: 0.05em;
+    font-weight: 500;
   }
 
   .hud-brand-code {
     color: var(--ink-primary);
-    font-weight: 700;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+  }
+
+  .hud-brand-divider {
+    color: var(--ink-subtle);
+  }
+
+  .hud-online-capsule {
+    color: var(--ink-muted);
+    font-size: 0.7rem;
+  }
+
+  .hud-pill-icon {
+    inline-size: 0.9rem;
+    block-size: 0.9rem;
+    flex-shrink: 0;
+    color: var(--ink-secondary);
+  }
+
+  .hud-motion-btn {
+    cursor: pointer;
+    color: var(--ink-primary);
+    transition: background-color 0.18s ease, border-color 0.18s ease;
+
+    &:hover:not(:disabled) {
+      background: var(--surface-solid);
+      border-color: var(--border-hover);
+    }
+  }
+
+  .hud-pulse-dot {
+    inline-size: 0.42rem;
+    block-size: 0.42rem;
+    border-radius: 50%;
+    background: var(--ink-primary);
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: pulseDot 2.8s infinite;
+    }
   }
 
   .hud-telemetry-pills {
     display: flex;
     align-items: center;
-    gap: 0.65rem;
+    gap: 0.5rem;
     flex-wrap: wrap;
   }
 
   /* ------------------------------------------------------------------------
-     Main Center Cyber-Brutalist Console
+     Delicate Corner L-Brackets (4 FALLS / Aerospace FUI Signature)
+     ------------------------------------------------------------------------ */
+  .fui-bracket {
+    position: absolute;
+    inline-size: 10px;
+    block-size: 10px;
+    pointer-events: none;
+
+    &.top-left {
+      inset-block-start: -1px;
+      inset-inline-start: -1px;
+      border-block-start: 1.5px solid rgb(20 23 26 / 0.45);
+      border-inline-start: 1.5px solid rgb(20 23 26 / 0.45);
+    }
+
+    &.top-right {
+      inset-block-start: -1px;
+      inset-inline-end: -1px;
+      border-block-start: 1.5px solid rgb(20 23 26 / 0.45);
+      border-inline-end: 1.5px solid rgb(20 23 26 / 0.45);
+    }
+
+    &.bottom-left {
+      inset-block-end: -1px;
+      inset-inline-start: -1px;
+      border-block-end: 1.5px solid rgb(20 23 26 / 0.45);
+      border-inline-start: 1.5px solid rgb(20 23 26 / 0.45);
+    }
+
+    &.bottom-right {
+      inset-block-end: -1px;
+      inset-inline-end: -1px;
+      border-block-end: 1.5px solid rgb(20 23 26 / 0.45);
+      border-inline-end: 1.5px solid rgb(20 23 26 / 0.45);
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     Main Center Minimalist Technical Console
      ------------------------------------------------------------------------ */
   .spatial-center-stage {
     display: flex;
@@ -277,120 +346,59 @@
   .spatial-hero-console {
     position: relative;
     inline-size: 100%;
-    max-inline-size: 65rem;
+    max-inline-size: 62rem;
     container-type: inline-size;
     container-name: hero-console;
-    border-radius: 0;
-    background: var(--surface-paper);
-    border: 2px solid var(--border-strong);
-    box-shadow: var(--shadow-brutal-md);
+    border-radius: var(--radius-xs);
+    background: var(--surface-panel);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--border-hairline);
+    box-shadow: var(--shadow-soft);
     text-align: center;
   }
 
-  /* Registration Crosshair Marks */
-  .corner-crosshair {
-    position: absolute;
-    font-family: var(--font-mono);
-    font-size: 0.95rem;
-    font-weight: 700;
-    line-height: 1;
-    color: var(--ink-primary);
-    pointer-events: none;
-    user-select: none;
-
-    &.top-left {
-      inset-block-start: -1.15rem;
-      inset-inline-start: -0.35rem;
-    }
-    &.top-right {
-      inset-block-start: -1.15rem;
-      inset-inline-end: -0.35rem;
-    }
-    &.bottom-left {
-      inset-block-end: -1.2rem;
-      inset-inline-start: -0.35rem;
-    }
-    &.bottom-right {
-      inset-block-end: -1.2rem;
-      inset-inline-end: -0.35rem;
-    }
-  }
-
-  /* Top Technical Strip with Notched Black Bar */
   .console-telemetry-strip {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
     flex-wrap: wrap;
-    padding: 0.75rem 1.5rem;
-    border-block-end: 1.5px solid var(--border-strong);
-    background: var(--surface-muted);
+    padding: 0.7rem 1.75rem;
+    border-block-end: 1px solid var(--border-hairline);
     font-family: var(--font-mono);
-    font-size: 0.72rem;
-    font-weight: 700;
+    font-size: 0.7rem;
+    font-weight: 500;
     letter-spacing: 0.08em;
-  }
-
-  .telemetry-strip-left,
-  .telemetry-strip-right {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    flex-wrap: wrap;
-  }
-
-  .notched-bar {
-    display: inline-block;
-    inline-size: 7.5rem;
-    block-size: 0.65rem;
-    background: var(--surface-ink);
-    clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
-  }
-
-  .telemetry-node-code {
-    color: var(--ink-primary);
+    color: var(--ink-muted);
   }
 
   .hero-spatial-badge {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.22rem 0.7rem;
-    border-radius: 999px;
-    background: var(--surface-paper);
-    border: 1px solid var(--border-strong);
-    color: var(--ink-primary);
-    font-size: 0.7rem;
-    font-weight: 700;
+    gap: 0.45rem;
+    color: var(--ink-secondary);
   }
 
   .badge-wave-icon {
-    inline-size: 0.9rem;
-    block-size: 0.9rem;
+    inline-size: 0.88rem;
+    block-size: 0.88rem;
     flex-shrink: 0;
   }
 
-  .strip-dot-matrix {
-    inline-size: 2.75rem;
-    block-size: 0.75rem;
-    background-image: radial-gradient(
-      circle,
-      var(--ink-primary) 1.4px,
-      transparent 1.4px
-    );
-    background-size: 7px 7px;
+  .telemetry-node-code {
+    color: var(--ink-muted);
   }
 
   .console-body {
-    padding: 2.5rem 2.25rem 2.75rem;
+    padding: 3rem 2.5rem 3.25rem;
   }
 
   .hero-spatial-title {
-    font-size: clamp(2rem, 1.35rem + 2.5vw, 3.25rem);
-    font-weight: 700;
-    line-height: 1.12;
-    letter-spacing: -0.03em;
+    font-size: clamp(2rem, 1.35rem + 2.5vw, 3.2rem);
+    font-weight: 500;
+    line-height: 1.14;
+    letter-spacing: -0.025em;
     text-wrap: balance;
     margin: 0 auto 1rem;
     max-inline-size: 20ch;
@@ -398,74 +406,57 @@
   }
 
   .title-gradient-highlight {
-    display: inline-block;
-    background: var(--surface-ink);
-    color: var(--ink-inverted);
-    padding: 0.04em 0.24em;
-    margin-block-start: 0.1em;
+    font-weight: 600;
+    color: var(--ink-secondary);
   }
 
   .hero-spatial-description {
-    font-size: 1.03rem;
-    line-height: 1.6;
+    font-size: 1rem;
+    line-height: 1.65;
     text-wrap: pretty;
     color: var(--ink-secondary);
-    max-inline-size: 60ch;
-    margin: 0 auto 2rem;
+    max-inline-size: 56ch;
+    margin: 0 auto 2.25rem;
   }
 
   /* ------------------------------------------------------------------------
-     Primary "Select Your Vehicle" Brutalist Trigger
+     Primary "Select Your Vehicle" Minimal Trigger
      ------------------------------------------------------------------------ */
   .select-vehicle-trigger-zone {
     display: flex;
     justify-content: center;
-    margin-block-end: 0.5rem;
+    margin-block-end: 0.25rem;
   }
 
   .spatial-select-vehicle-btn {
     position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 1rem;
-    min-block-size: 3.75rem;
-    padding: 0.9rem 1.5rem;
-    border-radius: 0;
-    background: var(--surface-paper);
-    border: 2px solid var(--border-strong);
-    box-shadow: 4px 4px 0 var(--border-strong);
+    gap: 0.95rem;
+    min-block-size: 3.6rem;
+    padding: 0.8rem 1.35rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-solid);
+    border: 1px solid var(--border-hover);
+    box-shadow: 0 2px 8px rgb(20 23 26 / 0.04);
     color: var(--ink-primary);
     cursor: pointer;
-    transition: transform 0.16s ease, box-shadow 0.16s ease,
-      background-color 0.16s ease, color 0.16s ease;
+    transition: border-color 0.18s ease, background-color 0.18s ease,
+      transform 0.18s ease, box-shadow 0.18s ease;
     text-align: start;
-    min-inline-size: min(24rem, 100%);
+    min-inline-size: min(23rem, 100%);
     max-inline-size: 100%;
 
     &:hover:not(:disabled) {
-      transform: translate(-2px, -2px);
-      box-shadow: 6px 6px 0 var(--border-strong);
+      background: var(--surface-hover);
+      border-color: var(--border-active);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgb(20 23 26 / 0.07);
     }
 
     &.is-active {
-      background: var(--surface-ink);
-      color: var(--ink-inverted);
-      box-shadow: 4px 4px 0 rgb(10 10 10 / 0.35);
-
-      .btn-vehicle-icon {
-        background: var(--surface-paper);
-        color: var(--ink-primary);
-        border-color: var(--ink-inverted);
-      }
-
-      .btn-main-label,
-      .btn-chevron {
-        color: var(--ink-inverted);
-      }
-
-      .btn-sub-label {
-        color: rgb(255 255 255 / 0.78);
-      }
+      background: var(--surface-subtle);
+      border: 1.5px solid var(--border-active);
     }
   }
 
@@ -473,48 +464,48 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    inline-size: 2.75rem;
-    block-size: 2.75rem;
-    border-radius: 0;
-    background: var(--surface-muted);
-    border: 1.5px solid var(--border-strong);
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border-hairline);
     color: var(--ink-primary);
     flex-shrink: 0;
   }
 
   .trigger-vehicle-svg {
-    inline-size: 1.4rem;
-    block-size: 1.4rem;
+    inline-size: 1.3rem;
+    block-size: 1.3rem;
   }
 
   .btn-text-group {
     display: flex;
     flex-direction: column;
-    gap: 0.18rem;
+    gap: 0.15rem;
     flex: 1;
   }
 
   .btn-main-label {
-    font-size: 1.12rem;
-    font-weight: 700;
+    font-size: 1.04rem;
+    font-weight: 600;
     letter-spacing: -0.01em;
     color: var(--ink-primary);
   }
 
   .btn-sub-label {
     font-family: var(--font-mono);
-    font-size: 0.72rem;
-    color: var(--ink-secondary);
-    font-weight: 500;
+    font-size: 0.7rem;
+    color: var(--ink-muted);
+    font-weight: 400;
   }
 
   .btn-chevron {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    color: var(--ink-primary);
+    color: var(--ink-secondary);
     transition: transform 0.24s ease;
-    padding-inline-start: 0.4rem;
+    padding-inline-start: 0.35rem;
 
     &.rotated {
       transform: rotate(180deg);
@@ -522,8 +513,8 @@
   }
 
   .trigger-chevron-svg {
-    inline-size: 1.2rem;
-    block-size: 1.2rem;
+    inline-size: 1.1rem;
+    block-size: 1.1rem;
   }
 
   /* ------------------------------------------------------------------------
@@ -534,7 +525,7 @@
     opacity: 0;
     overflow: hidden;
     transition: block-size 0.32s cubic-bezier(0.16, 1, 0.3, 1),
-      opacity 0.22s ease;
+      opacity 0.24s ease;
 
     &.is-expanded {
       block-size: auto;
@@ -547,9 +538,9 @@
   }
 
   .choices-panel-inner {
-    margin-block-start: 1.75rem;
+    margin-block-start: 2rem;
     padding-block-start: 1.75rem;
-    border-block-start: 1.5px dashed var(--border-strong);
+    border-block-start: 1px solid var(--border-hairline);
   }
 
   .choices-panel-header {
@@ -557,28 +548,27 @@
     flex-direction: column;
     align-items: center;
     gap: 0.25rem;
-    margin-block-end: 1.25rem;
+    margin-block-end: 1.35rem;
   }
 
   .choices-step-tag {
     font-family: var(--font-mono);
-    font-size: 0.74rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    color: var(--ink-primary);
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    color: var(--ink-muted);
   }
 
   .choices-instruction {
-    font-size: 0.9rem;
+    font-size: 0.88rem;
     color: var(--ink-secondary);
   }
 
   .spatial-category-cards-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 1.125rem;
+    gap: 1rem;
     text-align: start;
-    padding: 0.25rem;
   }
 
   @container hero-console (inline-size < 46rem) {
@@ -593,49 +583,46 @@
     flex-direction: column;
     justify-content: space-between;
     padding: 1.25rem;
-    border-radius: 0;
-    background: var(--surface-paper);
-    border: 1.5px solid var(--border-strong);
-    box-shadow: var(--shadow-brutal-sm);
+    border-radius: var(--radius-xs);
+    background: var(--surface-solid);
+    border: 1px solid var(--border-hairline);
     color: var(--ink-primary);
     cursor: pointer;
-    transition: transform 0.16s ease, box-shadow 0.16s ease,
-      background-color 0.16s ease;
+    transition: border-color 0.18s ease, background-color 0.18s ease,
+      transform 0.18s ease, box-shadow 0.18s ease;
     text-align: start;
 
     &:hover:not(:disabled) {
-      transform: translate(-2px, -2px);
-      box-shadow: 5px 5px 0 var(--border-strong);
-      background: var(--surface-paper);
+      transform: translateY(-2px);
+      background: var(--surface-hover);
+      border-color: var(--border-hover);
+      box-shadow: 0 8px 20px rgb(20 23 26 / 0.05);
     }
 
     &.has-confirmed-vehicle {
-      border-width: 2px;
-      box-shadow: 5px 5px 0 var(--border-strong);
-
-      .cat-card-meta-bar {
-        background: var(--surface-ink);
-        color: var(--ink-inverted);
-      }
+      background: var(--surface-subtle);
+      border: 1.5px solid var(--border-active);
 
       .cat-module-code {
-        color: var(--ink-inverted);
+        color: var(--ink-primary);
       }
 
       .cat-count-badge {
-        background: var(--surface-paper);
-        color: var(--ink-primary);
-        border-color: var(--ink-inverted);
+        background: var(--surface-ink);
+        color: var(--ink-inverted);
+        border-color: var(--surface-ink);
       }
     }
 
-    &.category-emergency {
-      border-top: 4px solid var(--signal-emergency);
+    &.category-emergency .cat-count-badge {
+      color: var(--signal-emergency);
+      border-color: color-mix(in oklab, var(--signal-emergency) 35%, transparent);
+    }
 
-      .cat-count-badge {
-        border-color: var(--signal-emergency);
-        color: var(--signal-emergency);
-      }
+    &.category-emergency.has-confirmed-vehicle .cat-count-badge {
+      background: var(--signal-emergency);
+      color: var(--ink-inverted);
+      border-color: var(--signal-emergency);
     }
   }
 
@@ -644,65 +631,64 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-    margin: -1.25rem -1.25rem 1rem;
-    padding: 0.5rem 1rem;
-    border-block-end: 1px solid var(--border-strong);
-    background: var(--surface-muted);
+    margin-block-end: 1rem;
+    padding-block-end: 0.65rem;
+    border-block-end: 1px solid var(--border-hairline);
     font-family: var(--font-mono);
   }
 
   .cat-module-code {
     font-size: 0.72rem;
-    font-weight: 700;
+    font-weight: 500;
     letter-spacing: 0.08em;
-    color: var(--ink-primary);
+    color: var(--ink-muted);
   }
 
   .cat-card-top {
     display: flex;
     align-items: center;
     justify-content: flex-start;
-    margin-block-end: 0.875rem;
+    margin-block-end: 0.85rem;
   }
 
   .cat-icon-orb {
-    inline-size: 3.125rem;
-    block-size: 3.125rem;
-    border-radius: 0;
+    inline-size: 2.85rem;
+    block-size: 2.85rem;
+    border-radius: var(--radius-xs);
     display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--surface-paper);
-    border: 1.5px solid var(--border-strong);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border-hairline);
     color: var(--ink-primary);
   }
 
   .vehicle-svg-icon {
-    inline-size: 2.125rem;
-    block-size: 1.5rem;
+    inline-size: 2rem;
+    block-size: 1.4rem;
   }
 
   .cat-count-badge {
     font-family: var(--font-mono);
     font-size: 0.68rem;
-    font-weight: 700;
-    padding: 0.16rem 0.58rem;
-    border-radius: 999px;
-    background: var(--surface-paper);
-    border: 1px solid var(--border-strong);
-    color: var(--ink-primary);
+    font-weight: 500;
+    padding: 0.14rem 0.52rem;
+    border-radius: var(--radius-pill);
+    background: var(--surface-solid);
+    border: 1px solid var(--border-hairline);
+    color: var(--ink-secondary);
   }
 
   .cat-card-title {
-    font-size: 1.15rem;
-    font-weight: 700;
-    margin: 0 0 0.35rem;
+    font-size: 1.08rem;
+    font-weight: 600;
+    margin: 0 0 0.3rem;
     color: var(--ink-primary);
   }
 
   .cat-card-subtitle {
-    font-size: 0.85rem;
-    line-height: 1.45;
+    font-size: 0.84rem;
+    line-height: 1.48;
     color: var(--ink-secondary);
     margin: 0 0 0.9rem;
   }
@@ -711,23 +697,21 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.35rem;
-    margin-block-end: 1.125rem;
+    margin-block-end: 1.1rem;
   }
 
   .preview-chip {
     font-family: var(--font-mono);
     font-size: 0.68rem;
-    padding: 0.16rem 0.45rem;
-    border-radius: 0;
-    background: var(--surface-paper);
-    border: 1px solid var(--border-subtle);
+    padding: 0.14rem 0.44rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border-hairline);
     color: var(--ink-secondary);
 
     &.more-chip {
       color: var(--ink-primary);
-      border-color: var(--border-strong);
-      background: var(--surface-muted);
-      font-weight: 700;
+      font-weight: 500;
     }
   }
 
@@ -735,18 +719,18 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding-block-start: 0.75rem;
-    border-block-start: 1.5px solid var(--border-strong);
+    padding-block-start: 0.7rem;
+    border-block-start: 1px solid var(--border-hairline);
     font-family: var(--font-mono);
-    font-size: 0.76rem;
-    font-weight: 700;
+    font-size: 0.73rem;
+    font-weight: 500;
     letter-spacing: 0.04em;
     color: var(--ink-primary);
   }
 
   .inline-arrow-icon {
-    inline-size: 1rem;
-    block-size: 1rem;
+    inline-size: 0.95rem;
+    block-size: 0.95rem;
     display: block;
   }
 
@@ -756,20 +740,19 @@
   }
 
   .spatial-category-btn:hover:not(:disabled) .action-arrow {
-    transform: translateX(4px);
+    transform: translateX(3px);
   }
 
   /* ------------------------------------------------------------------------
      Confirmed Vehicle Telemetry Dock
      ------------------------------------------------------------------------ */
   .spatial-confirmed-vehicle-dock {
-    margin-block-start: 1.625rem;
-    padding: 1.25rem 1.5rem;
-    border-radius: 0;
-    background: var(--surface-paper);
-    border: 2px solid var(--border-strong);
-    border-inline-start: 6px solid var(--border-strong);
-    box-shadow: 5px 5px 0 var(--border-strong);
+    margin-block-start: 1.5rem;
+    padding: 1.15rem 1.35rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-solid);
+    border: 1px solid var(--border-hover);
+    border-inline-start: 3px solid var(--border-active);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -799,11 +782,11 @@
   }
 
   .confirmed-icon-box {
-    inline-size: 3.5rem;
-    block-size: 3.5rem;
-    border-radius: 0;
-    background: var(--surface-muted);
-    border: 1.5px solid var(--border-strong);
+    inline-size: 3.25rem;
+    block-size: 3.25rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border-hairline);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -816,16 +799,16 @@
     align-items: center;
     gap: 0.5rem;
     flex-wrap: wrap;
-    margin-block-end: 0.3rem;
+    margin-block-end: 0.25rem;
   }
 
   .confirmed-category-tag {
     font-family: var(--font-mono);
-    font-size: 0.72rem;
-    font-weight: 700;
+    font-size: 0.7rem;
+    font-weight: 500;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: var(--ink-secondary);
+    color: var(--ink-muted);
   }
 
   .confirmed-clearance-tag {
@@ -833,83 +816,84 @@
     align-items: center;
     gap: 0.3rem;
     font-family: var(--font-mono);
-    font-size: 0.72rem;
-    font-weight: 700;
-    padding: 0.14rem 0.62rem;
-    border-radius: 999px;
-    background: var(--surface-ink);
-    color: var(--ink-inverted);
+    font-size: 0.7rem;
+    font-weight: 500;
+    padding: 0.12rem 0.58rem;
+    border-radius: var(--radius-pill);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border-hairline);
+    color: var(--ink-primary);
   }
 
   .inline-check-icon {
-    inline-size: 0.85rem;
-    block-size: 0.85rem;
+    inline-size: 0.8rem;
+    block-size: 0.8rem;
     flex-shrink: 0;
   }
 
   .confirmed-vehicle-title {
-    margin: 0 0 0.2rem;
-    font-size: 1.15rem;
-    font-weight: 700;
+    margin: 0 0 0.15rem;
+    font-size: 1.08rem;
+    font-weight: 600;
     color: var(--ink-primary);
   }
 
   .confirmed-vehicle-desc {
     margin: 0;
-    font-size: 0.86rem;
+    font-size: 0.84rem;
     color: var(--ink-secondary);
   }
 
   .confirmed-dock-actions {
     display: flex;
     align-items: center;
-    gap: 0.625rem;
+    gap: 0.55rem;
     flex-wrap: wrap;
   }
 
   .spatial-change-type-btn {
-    min-block-size: 2.5rem;
-    padding: 0.55rem 1rem;
-    border-radius: 0;
-    background: var(--surface-paper);
-    border: 1.5px solid var(--border-strong);
+    min-block-size: 2.35rem;
+    padding: 0.5rem 0.95rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-solid);
+    border: 1px solid var(--border-hover);
     color: var(--ink-primary);
     font-family: var(--font-mono);
-    font-size: 0.78rem;
-    font-weight: 700;
+    font-size: 0.75rem;
+    font-weight: 500;
     cursor: pointer;
-    transition: background-color 0.14s ease, color 0.14s ease;
+    transition: background-color 0.16s ease, border-color 0.16s ease;
 
     &:hover:not(:disabled) {
-      background: var(--surface-muted);
+      background: var(--surface-subtle);
+      border-color: var(--border-active);
     }
   }
 
   .spatial-launch-nav-btn {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-    min-block-size: 2.5rem;
-    padding: 0.6rem 1.2rem;
-    border-radius: 0;
+    gap: 0.45rem;
+    min-block-size: 2.35rem;
+    padding: 0.5rem 1.05rem;
+    border-radius: var(--radius-xs);
     background: var(--surface-ink);
-    border: 1.5px solid var(--border-strong);
+    border: 1px solid var(--surface-ink);
     color: var(--ink-inverted);
     font-family: var(--font-mono);
-    font-size: 0.78rem;
-    font-weight: 700;
+    font-size: 0.75rem;
+    font-weight: 500;
     cursor: pointer;
-    box-shadow: var(--shadow-brutal-sm);
-    transition: transform 0.14s ease, box-shadow 0.14s ease;
+    transition: opacity 0.16s ease, transform 0.16s ease;
 
     &:hover:not(:disabled) {
-      transform: translate(-1px, -1px);
-      box-shadow: 4px 4px 0 var(--border-strong);
+      opacity: 0.88;
+      transform: translateY(-1px);
     }
   }
 
   /* ------------------------------------------------------------------------
-     Bottom Spatial HUD Footer
+     Bottom Minimalist Clearance Legend
      ------------------------------------------------------------------------ */
   .spatial-hud-footer {
     max-inline-size: 75rem;
@@ -922,52 +906,53 @@
   .footer-depth-legend {
     display: inline-flex;
     align-items: center;
-    gap: 1rem;
+    gap: 1.1rem;
     flex-wrap: wrap;
-    padding: 0.6rem 1.25rem;
-    border-radius: 0;
-    background: var(--surface-paper);
-    border: 1.5px solid var(--border-strong);
-    box-shadow: var(--shadow-brutal-sm);
+    padding: 0.55rem 1.15rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-panel);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border-hairline);
     font-family: var(--font-mono);
-    font-size: 0.73rem;
+    font-size: 0.71rem;
     color: var(--ink-secondary);
   }
 
   .legend-title {
-    font-weight: 700;
+    font-weight: 500;
     letter-spacing: 0.06em;
-    color: var(--ink-primary);
+    color: var(--ink-muted);
   }
 
   .depth-chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.45rem;
-    font-weight: 600;
+    gap: 0.4rem;
+    font-weight: 500;
     color: var(--ink-primary);
 
     & i {
       display: inline-block;
-      inline-size: 0.625rem;
-      block-size: 0.625rem;
-      border: 1.5px solid var(--border-strong);
+      inline-size: 0.55rem;
+      block-size: 0.55rem;
+      border: 1px solid var(--ink-primary);
     }
 
     &.safe i {
-      background: var(--surface-paper);
+      background: var(--surface-solid);
     }
 
     &.moderate i {
       background: linear-gradient(
         135deg,
-        var(--surface-ink) 50%,
-        var(--surface-paper) 50%
+        var(--ink-primary) 50%,
+        var(--surface-solid) 50%
       );
     }
 
     &.deep i {
-      background: var(--surface-ink);
+      background: var(--ink-primary);
     }
   }
 
@@ -980,18 +965,18 @@
     border: none;
     background: transparent;
     color: var(--ink-primary);
-    inline-size: min(57.5rem, calc(100dvw - 2rem));
+    inline-size: min(56rem, calc(100dvw - 2rem));
     max-inline-size: 100%;
     max-block-size: 90dvh;
     overflow: visible;
     opacity: 0;
     transition-property: opacity, transform, display, overlay;
-    transition-duration: 0.2s;
+    transition-duration: 0.22s;
     transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
     transition-behavior: allow-discrete;
 
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.96) translateY(8px);
+      transform: scale(0.97) translateY(6px);
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -1005,11 +990,11 @@
     &::backdrop {
       overflow: hidden;
       overscroll-behavior: contain;
-      background-color: rgb(245 245 243 / 0);
+      background-color: rgb(244 245 247 / 0);
       backdrop-filter: blur(0px);
       -webkit-backdrop-filter: blur(0px);
       transition-property: background-color, backdrop-filter, display, overlay;
-      transition-duration: 0.2s;
+      transition-duration: 0.22s;
       transition-timing-function: ease-out;
       transition-behavior: allow-discrete;
 
@@ -1031,17 +1016,17 @@
       transform: scale(1) translateY(0);
 
       @starting-style {
-        transform: scale(0.96) translateY(8px);
+        transform: scale(0.97) translateY(6px);
       }
     }
 
     &::backdrop {
-      background-color: rgb(245 245 243 / 0.72);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      background-color: rgb(244 245 247 / 0.76);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
 
       @starting-style {
-        background-color: rgb(245 245 243 / 0);
+        background-color: rgb(244 245 247 / 0);
         backdrop-filter: blur(0px);
         -webkit-backdrop-filter: blur(0px);
       }
@@ -1056,11 +1041,11 @@
     overscroll-behavior: contain;
     container-type: inline-size;
     container-name: dialog-content;
-    border-radius: 0;
+    border-radius: var(--radius-xs);
     padding: 2rem;
-    background: var(--surface-paper);
-    border: 2px solid var(--border-strong);
-    box-shadow: var(--shadow-brutal-lg);
+    background: var(--surface-solid);
+    border: 1px solid var(--border-hover);
+    box-shadow: var(--shadow-modal);
     color: var(--ink-primary);
   }
 
@@ -1069,76 +1054,78 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 1rem;
-    padding-block-end: 1.25rem;
+    padding-block-end: 1.2rem;
     margin-block-end: 1.5rem;
-    border-block-end: 1.5px solid var(--border-strong);
+    border-block-end: 1px solid var(--border-hairline);
   }
 
   .spatial-modal-kicker {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.45rem;
     font-family: var(--font-mono);
-    font-size: 0.74rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    color: var(--ink-secondary);
-    margin-block-end: 0.4rem;
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+    margin-block-end: 0.35rem;
   }
 
   .kicker-dot {
-    inline-size: 0.45rem;
-    block-size: 0.45rem;
-    border-radius: 0;
+    inline-size: 0.38rem;
+    block-size: 0.38rem;
+    border-radius: 50%;
     background: var(--ink-primary);
   }
 
   .spatial-modal-title {
-    margin: 0 0 0.4rem;
-    font-size: clamp(1.35rem, 1.15rem + 0.8vw, 1.65rem);
-    font-weight: 700;
+    margin: 0 0 0.35rem;
+    font-size: clamp(1.35rem, 1.15rem + 0.8vw, 1.6rem);
+    font-weight: 600;
     text-wrap: balance;
     color: var(--ink-primary);
   }
 
   .spatial-modal-subtitle {
     margin: 0;
-    font-size: 0.92rem;
+    font-size: 0.9rem;
     text-wrap: pretty;
     color: var(--ink-secondary);
-    max-inline-size: 62ch;
+    max-inline-size: 60ch;
   }
 
   .spatial-modal-close {
-    min-inline-size: 2.5rem;
-    min-block-size: 2.5rem;
-    border-radius: 0;
-    background: var(--surface-paper);
-    border: 1.5px solid var(--border-strong);
-    color: var(--ink-primary);
+    min-inline-size: 2.35rem;
+    min-block-size: 2.35rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-solid);
+    border: 1px solid var(--border-hairline);
+    color: var(--ink-secondary);
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: background-color 0.14s ease, color 0.14s ease;
+    transition: background-color 0.16s ease, border-color 0.16s ease,
+      color 0.16s ease;
     flex-shrink: 0;
 
     &:hover:not(:disabled) {
-      background: var(--surface-ink);
-      color: var(--ink-inverted);
+      background: var(--surface-subtle);
+      border-color: var(--border-hover);
+      color: var(--ink-primary);
     }
   }
 
   .modal-close-icon {
-    inline-size: 1.1rem;
-    block-size: 1.1rem;
+    inline-size: 1rem;
+    block-size: 1rem;
   }
 
   /* Modal Vehicle Option Cards Grid */
   .spatial-vehicle-grid {
     display: grid;
-    gap: 0.875rem;
-    margin-block-end: 1.625rem;
+    gap: 0.85rem;
+    margin-block-end: 1.5rem;
 
     &.grid-standard {
       grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
@@ -1153,46 +1140,33 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    padding: 1rem 1.05rem;
-    border-radius: 0;
-    background: var(--surface-paper);
-    border: 1.5px solid var(--border-strong);
+    padding: 1rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-solid);
+    border: 1px solid var(--border-hairline);
     color: var(--ink-primary);
     text-align: start;
     cursor: pointer;
-    transition: transform 0.14s ease, box-shadow 0.14s ease,
-      background-color 0.14s ease, color 0.14s ease;
+    transition: border-color 0.16s ease, background-color 0.16s ease,
+      transform 0.16s ease;
 
     &:hover:not(:disabled) {
-      transform: translate(-2px, -2px);
-      box-shadow: var(--shadow-brutal-sm);
+      transform: translateY(-1px);
+      background: var(--surface-hover);
+      border-color: var(--border-hover);
     }
 
     &.is-selected {
-      background: var(--surface-ink);
-      color: var(--ink-inverted);
-      box-shadow: 4px 4px 0 rgb(10 10 10 / 0.3);
+      background: var(--surface-subtle);
+      border: 1.5px solid var(--border-active);
 
-      .vehicle-option-index,
-      .vehicle-option-name {
-        color: var(--ink-inverted);
-      }
-
-      .vehicle-option-tier,
-      .vehicle-option-desc {
-        color: rgb(255 255 255 / 0.8);
+      .vehicle-option-index {
+        color: var(--ink-primary);
       }
 
       .vehicle-option-icon-wrap {
-        background: var(--surface-ink);
-        border-color: var(--ink-inverted);
-        color: var(--ink-inverted);
-      }
-
-      .clearance-pill {
-        background: rgb(255 255 255 / 0.14);
-        border-color: rgb(255 255 255 / 0.45);
-        color: var(--ink-inverted);
+        background: var(--surface-solid);
+        border-color: var(--border-hover);
       }
     }
   }
@@ -1202,13 +1176,13 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-    margin-block-end: 0.6rem;
+    margin-block-end: 0.55rem;
     font-family: var(--font-mono);
   }
 
   .vehicle-option-index {
-    font-size: 0.72rem;
-    font-weight: 700;
+    font-size: 0.7rem;
+    font-weight: 500;
     letter-spacing: 0.08em;
     color: var(--ink-muted);
   }
@@ -1218,15 +1192,15 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-    margin-block-end: 0.75rem;
+    margin-block-end: 0.7rem;
   }
 
   .vehicle-option-icon-wrap {
-    inline-size: 2.75rem;
-    block-size: 2.75rem;
-    border-radius: 0;
-    background: var(--surface-muted);
-    border: 1px solid var(--border-strong);
+    inline-size: 2.65rem;
+    block-size: 2.65rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border-hairline);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1237,12 +1211,12 @@
   .clearance-pill {
     font-family: var(--font-mono);
     font-size: 0.67rem;
-    font-weight: 700;
-    padding: 0.18rem 0.55rem;
-    border-radius: 999px;
-    background: var(--surface-muted);
-    border: 1px solid var(--border-strong);
-    color: var(--ink-primary);
+    font-weight: 500;
+    padding: 0.16rem 0.52rem;
+    border-radius: var(--radius-pill);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border-hairline);
+    color: var(--ink-secondary);
   }
 
   .selected-check-badge {
@@ -1250,33 +1224,33 @@
     align-items: center;
     gap: 0.25rem;
     font-size: 0.66rem;
-    font-weight: 700;
-    padding: 0.12rem 0.5rem;
-    border-radius: 999px;
-    background: var(--surface-paper);
-    color: var(--ink-primary);
+    font-weight: 500;
+    padding: 0.12rem 0.52rem;
+    border-radius: var(--radius-pill);
+    background: var(--surface-ink);
+    color: var(--ink-inverted);
   }
 
   .vehicle-option-name {
     margin: 0 0 0.2rem;
-    font-size: 1.08rem;
-    font-weight: 700;
+    font-size: 1.04rem;
+    font-weight: 600;
     color: var(--ink-primary);
   }
 
   .vehicle-option-tier {
     display: block;
     font-family: var(--font-mono);
-    font-size: 0.71rem;
-    font-weight: 600;
-    color: var(--ink-secondary);
-    margin-block-end: 0.4rem;
+    font-size: 0.7rem;
+    font-weight: 500;
+    color: var(--ink-muted);
+    margin-block-end: 0.35rem;
   }
 
   .vehicle-option-desc {
     margin: 0;
-    font-size: 0.81rem;
-    line-height: 1.44;
+    font-size: 0.8rem;
+    line-height: 1.46;
     color: var(--ink-secondary);
   }
 
@@ -1287,17 +1261,17 @@
     justify-content: space-between;
     gap: 1rem;
     flex-wrap: wrap;
-    padding-block-start: 1.125rem;
-    border-block-start: 1.5px solid var(--border-strong);
+    padding-block-start: 1.1rem;
+    border-block-start: 1px solid var(--border-hairline);
   }
 
   .modal-selection-status {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.45rem;
     flex-wrap: wrap;
     font-family: var(--font-mono);
-    font-size: 0.8rem;
+    font-size: 0.78rem;
   }
 
   .status-label {
@@ -1306,11 +1280,11 @@
 
   .status-value {
     color: var(--ink-primary);
+    font-weight: 600;
   }
 
   .status-clearance {
     color: var(--ink-secondary);
-    font-weight: 600;
   }
 
   .status-placeholder {
@@ -1320,50 +1294,49 @@
   .modal-footer-actions {
     display: flex;
     align-items: center;
-    gap: 0.625rem;
+    gap: 0.55rem;
   }
 
   .spatial-btn-secondary {
-    min-block-size: 2.5rem;
-    padding: 0.55rem 1.125rem;
-    border-radius: 0;
-    background: var(--surface-paper);
-    border: 1.5px solid var(--border-strong);
+    min-block-size: 2.35rem;
+    padding: 0.5rem 1.05rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-solid);
+    border: 1px solid var(--border-hover);
     color: var(--ink-primary);
     font-family: var(--font-mono);
-    font-size: 0.8rem;
-    font-weight: 700;
+    font-size: 0.76rem;
+    font-weight: 500;
     cursor: pointer;
-    transition: background-color 0.14s ease;
+    transition: background-color 0.16s ease, border-color 0.16s ease;
 
     &:hover:not(:disabled) {
-      background: var(--surface-muted);
+      background: var(--surface-subtle);
+      border-color: var(--border-active);
     }
   }
 
   .spatial-btn-confirm {
-    min-block-size: 2.5rem;
-    padding: 0.55rem 1.375rem;
-    border-radius: 0;
+    min-block-size: 2.35rem;
+    padding: 0.5rem 1.2rem;
+    border-radius: var(--radius-xs);
     background: var(--surface-ink);
-    border: 1.5px solid var(--border-strong);
+    border: 1px solid var(--surface-ink);
     color: var(--ink-inverted);
     font-family: var(--font-mono);
-    font-size: 0.8rem;
-    font-weight: 700;
+    font-size: 0.76rem;
+    font-weight: 500;
     cursor: pointer;
-    box-shadow: var(--shadow-brutal-sm);
-    transition: transform 0.14s ease, box-shadow 0.14s ease;
+    transition: opacity 0.16s ease, transform 0.16s ease;
 
     &:hover:not(:disabled) {
-      transform: translate(-1px, -1px);
-      box-shadow: 4px 4px 0 var(--border-strong);
+      opacity: 0.88;
+      transform: translateY(-1px);
     }
 
     &:disabled {
-      opacity: 0.35;
+      opacity: 0.32;
       cursor: not-allowed;
-      box-shadow: none;
     }
   }
 
@@ -1387,7 +1360,7 @@
      ------------------------------------------------------------------------ */
   @media (max-width: 56rem) {
     .console-body {
-      padding: 1.85rem 1.25rem 2rem;
+      padding: 2rem 1.25rem 2.25rem;
     }
 
     .spatial-ui-shell {
@@ -1418,11 +1391,6 @@
       border: 1px solid CanvasText;
       background: Canvas;
       color: CanvasText;
-    }
-
-    .title-gradient-highlight {
-      background: Highlight;
-      color: HighlightText;
     }
 
     .spatial-select-vehicle-btn,
@@ -1465,12 +1433,12 @@
 @keyframes spatialPulseRing {
   0%,
   100% {
-    opacity: 0.25;
-    transform: scale(0.97);
+    opacity: 0.32;
+    transform: scale(0.98);
   }
   50% {
-    opacity: 0.55;
-    transform: scale(1.03);
+    opacity: 0.62;
+    transform: scale(1.02);
   }
 }
 
@@ -1481,7 +1449,7 @@
     opacity: 1;
   }
   50% {
-    transform: scale(1.25);
+    transform: scale(1.2);
     opacity: 0.5;
   }
 }
