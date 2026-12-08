@@ -46,6 +46,9 @@ export default function StreetFloodPage({
   onBack,
   headingRef,
 }) {
+  const [floodRows, setFloodRows] = useState(STREET_FLOOD_DATA)
+  const [dataSource, setDataSource] = useState('connecting')
+  const [isRefreshing, setIsRefreshing] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [areaFilter, setAreaFilter] = useState('all')
@@ -61,6 +64,50 @@ export default function StreetFloodPage({
   const areaId = useId()
   const sortId = useId()
   const captionId = useId()
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const baseUrl = import.meta.env.VITE_API_BASE_URL || ''
+
+    fetch(`${baseUrl}/api/flood-levels`, { signal: controller.signal })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        return res.json()
+      })
+      .then((payload) => {
+        if (Array.isArray(payload?.data) && payload.data.length > 0) {
+          setFloodRows(payload.data)
+          setDataSource('live')
+        } else {
+          setDataSource('fallback')
+        }
+      })
+      .catch((error) => {
+        if (error.name !== 'AbortError') {
+          setDataSource('fallback')
+        }
+      })
+
+    return () => controller.abort()
+  }, [])
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true)
+    const baseUrl = import.meta.env.VITE_API_BASE_URL || ''
+    try {
+      const res = await fetch(`${baseUrl}/api/flood-levels`)
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const payload = await res.json()
+      if (Array.isArray(payload?.data) && payload.data.length > 0) {
+        setFloodRows(payload.data)
+        setDataSource('live')
+      }
+    } catch {
+      setDataSource('fallback')
+    } finally {
+      setIsRefreshing(false)
+    }
+  }
 
   useEffect(() => {
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -90,17 +137,17 @@ export default function StreetFloodPage({
   }
 
   const areas = useMemo(() => {
-    const unique = new Set(STREET_FLOOD_DATA.map((item) => item.area))
+    const unique = new Set(floodRows.map((item) => item.area))
     return Array.from(unique).sort()
-  }, [])
+  }, [floodRows])
 
   const evaluatedRows = useMemo(() => {
-    return STREET_FLOOD_DATA.map((row) => ({
+    return floodRows.map((row) => ({
       ...row,
       passability: evaluatePassability(row.waterDepthCm, vehicle.maxSafeCm),
       onRoute: matchesRouteEndpoint(row, route),
     }))
-  }, [vehicle.maxSafeCm, route])
+  }, [floodRows, vehicle.maxSafeCm, route])
 
   const counts = useMemo(() => {
     return evaluatedRows.reduce(
@@ -241,9 +288,26 @@ export default function StreetFloodPage({
                 <SpatialUiIcon name="radar" className="badge-wave-icon" />
                 <span>LIVE STREET WATER LEVELS · VEHICLE CALIBRATED</span>
               </span>
-              <span className="telemetry-node-code">
-                {STREET_FLOOD_DATA.length} SENSORS ACTIVE
-              </span>
+              <div className="telemetry-strip-actions">
+                <span className={`telemetry-source-badge source-${dataSource}`}>
+                  {dataSource === 'live'
+                    ? 'Live API'
+                    : dataSource === 'connecting'
+                      ? 'Connecting…'
+                      : 'Offline · Sample Data'}
+                </span>
+                <span className="telemetry-node-code">
+                  {floodRows.length} CORRIDORS
+                </span>
+                <button
+                  type="button"
+                  className="telemetry-refresh-btn"
+                  onClick={handleRefresh}
+                  disabled={isRefreshing}
+                >
+                  {isRefreshing ? 'Syncing…' : 'Refresh'}
+                </button>
+              </div>
             </div>
 
             <div className="flood-dashboard-body">
@@ -568,8 +632,8 @@ export default function StreetFloodPage({
 
       {/* Polite live region for filter count announcements */}
       <div className="visually-hidden" aria-live="polite" aria-atomic="true">
-        Showing {filteredRows.length} of {STREET_FLOOD_DATA.length} monitored
-        streets for {vehicle.name}.
+        Showing {filteredRows.length} of {floodRows.length} monitored streets
+        for {vehicle.name}.
       </div>
     </div>
   )

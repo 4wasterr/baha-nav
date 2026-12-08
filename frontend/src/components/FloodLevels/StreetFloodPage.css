@@ -60,6 +60,60 @@
     padding: 1.75rem 1.75rem 2rem;
   }
 
+  .telemetry-strip-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+  }
+
+  .telemetry-source-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.12rem 0.55rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-solid);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 500;
+    color: var(--ink-secondary);
+
+    &.source-live {
+      color: var(--signal-safe);
+      border-color: color-mix(in oklab, var(--signal-safe) 38%, transparent);
+    }
+
+    &.source-fallback {
+      color: var(--signal-caution);
+      border-color: color-mix(in oklab, var(--signal-caution) 38%, transparent);
+    }
+  }
+
+  .telemetry-refresh-btn {
+    min-block-size: 1.85rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-solid);
+    color: var(--ink-primary);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.16s ease, border-color 0.16s ease;
+
+    &:hover:not(:disabled) {
+      background: var(--surface-subtle);
+      border-color: var(--border-hover);
+    }
+
+    &:disabled {
+      opacity: 0.55;
+      cursor: progress;
+    }
+  }
+
   .flood-heading-row {
     margin-block-end: 1.15rem;
   }
