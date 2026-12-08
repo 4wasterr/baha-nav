@@ -1,10 +1,11 @@
 export const VEHICLE_CATEGORIES = [
   {
     id: 'private',
+    code: 'MOD-01',
     title: 'Private Vehicle',
     subtitle: 'Personal cars, utility vehicles & trucks',
-    badge: '5 Vehicle Types',
-    accent: '#e5e7eb',
+    badge: '5 TYPES',
+    accent: '#0a0a0a',
     hasDialog: true,
     dialogTitle: 'Select Your Private Vehicle',
     dialogSubtitle:
@@ -59,10 +60,11 @@ export const VEHICLE_CATEGORIES = [
   },
   {
     id: 'public',
+    code: 'MOD-02',
     title: 'Public Commuting Vehicles',
     subtitle: 'PUVs, buses, jeepneys, tricycles & two-wheelers',
-    badge: '8 Commuter Types',
-    accent: '#d1d5db',
+    badge: '8 TYPES',
+    accent: '#0a0a0a',
     hasDialog: true,
     dialogTitle: 'Select Public Commuting Vehicle',
     dialogSubtitle:
@@ -144,10 +146,11 @@ export const VEHICLE_CATEGORIES = [
   },
   {
     id: 'emergency',
+    code: 'MOD-03',
     title: 'Emergency Ambulances',
     subtitle: 'Priority medical dispatch & rescue flood routing',
-    badge: 'Priority Mode',
-    accent: '#f3f4f6',
+    badge: 'PRIORITY // TIER 1',
+    accent: '#c81e1e',
     hasDialog: false,
     dialogTitle: 'Emergency Ambulance Priority Mode',
     dialogSubtitle:

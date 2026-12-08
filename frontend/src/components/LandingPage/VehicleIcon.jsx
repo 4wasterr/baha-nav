@@ -314,14 +314,19 @@ export default function VehicleIcon({ type, className = 'vehicle-svg-icon' }) {
     case 'ambulance':
       return (
         <svg {...shared}>
-          <path d="M18 4H25V7H18V4Z" fill="#f87171" />
+          <path d="M18 4H25V7H18V4Z" fill="var(--signal-emergency, #c81e1e)" />
           <path
             d="M5 23V9.5C5 8.1 6.1 7 7.5 7H32.5C34.5 7 36.3 8.1 37.2 9.9L43 17.5V23H5Z"
             stroke="currentColor"
             strokeWidth="2"
             strokeLinejoin="round"
           />
-          <path d="M17 11.5V18.5M13.5 15H20.5" stroke="#f87171" strokeWidth="2.4" strokeLinecap="round" />
+          <path
+            d="M17 11.5V18.5M13.5 15H20.5"
+            stroke="var(--signal-emergency, #c81e1e)"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+          />
           <circle cx="13" cy="24" r="4" fill="currentColor" />
           <circle cx="35" cy="24" r="4" fill="currentColor" />
         </svg>

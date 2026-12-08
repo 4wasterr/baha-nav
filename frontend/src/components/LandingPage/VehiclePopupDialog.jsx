@@ -110,13 +110,11 @@ export default function VehiclePopupDialog({
           className="spatial-modal-window"
           style={{ '--dialog-accent': category.accent }}
         >
-          <div className="spatial-modal-glare" aria-hidden="true" />
-
           <div className="spatial-modal-header">
             <div className="spatial-modal-title-group">
               <span className="spatial-modal-kicker">
                 <span className="kicker-dot" aria-hidden="true" />
-                {category.title.toUpperCase()} MODULE
+                {category.code} // {category.title.toUpperCase()}
               </span>
               <h1 id={titleId} className="spatial-modal-title">
                 {category.dialogTitle}
@@ -141,6 +139,7 @@ export default function VehiclePopupDialog({
           >
             {category.vehicles.map((vehicle, index) => {
               const isSelected = selectedVehicle?.id === vehicle.id
+              const itemIndex = String(index + 1).padStart(2, '0')
               return (
                 <button
                   key={vehicle.id}
@@ -158,19 +157,21 @@ export default function VehiclePopupDialog({
                   }`}
                   onClick={() => onSelectVehicle(vehicle)}
                 >
+                  <div className="vehicle-option-index-row">
+                    <span className="vehicle-option-index">{itemIndex}</span>
+                    {isSelected && (
+                      <span className="selected-check-badge">
+                        <SpatialUiIcon name="check" className="inline-check-icon" />
+                        <span>ACTIVE</span>
+                      </span>
+                    )}
+                  </div>
+
                   <div className="vehicle-option-top">
                     <div className="vehicle-option-icon-wrap">
                       <VehicleIcon type={vehicle.iconType} />
                     </div>
-                    <div className="vehicle-option-badges">
-                      <span className="clearance-pill">{vehicle.clearance}</span>
-                      {isSelected && (
-                        <span className="selected-check-badge">
-                          <SpatialUiIcon name="check" className="inline-check-icon" />
-                          <span>Active</span>
-                        </span>
-                      )}
-                    </div>
+                    <span className="clearance-pill">{vehicle.clearance}</span>
                   </div>
 
                   <div className="vehicle-option-body">
@@ -187,15 +188,17 @@ export default function VehiclePopupDialog({
             <div className="modal-selection-status">
               {hasValidSelection ? (
                 <>
-                  <span className="status-label">Selected Profile:</span>
-                  <strong className="status-value">{selectedVehicle.name}</strong>
+                  <span className="status-label">PROFILE //</span>
+                  <strong className="status-value">
+                    {selectedVehicle.name.toUpperCase()}
+                  </strong>
                   <span className="status-clearance">
-                    ({selectedVehicle.clearance})
+                    [{selectedVehicle.clearance}]
                   </span>
                 </>
               ) : (
                 <span className="status-placeholder">
-                  Select a vehicle above to calibrate flood-depth routing
+                  SELECT A VEHICLE PROFILE ABOVE TO CALIBRATE ROUTING
                 </span>
               )}
             </div>
@@ -206,7 +209,7 @@ export default function VehiclePopupDialog({
                 className="spatial-btn-secondary"
                 onClick={requestClose}
               >
-                Back
+                BACK
               </button>
               <button
                 type="button"
@@ -217,7 +220,7 @@ export default function VehiclePopupDialog({
                   requestClose()
                 }}
               >
-                Confirm Vehicle
+                CONFIRM VEHICLE
               </button>
             </div>
           </div>
