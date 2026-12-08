@@ -1,0 +1,1386 @@
+/* ==========================================================================
+   BAHA-NAV — NEUTRAL SPATIAL UI LANDING PAGE & RAIN ENVIRONMENT
+   ========================================================================== */
+
+@layer components {
+  .spatial-landing-root {
+    position: relative;
+    inline-size: 100%;
+    min-block-size: 100dvh;
+    overflow-x: hidden;
+    background: radial-gradient(
+        ellipse 90% 60% at 50% -10%,
+        rgb(44 48 54 / 0.42) 0%,
+        rgb(16 18 22 / 0.94) 58%,
+        var(--bg-canvas) 100%
+      ),
+      var(--bg-canvas);
+    color: var(--text-primary);
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ------------------------------------------------------------------------
+     Layer 1: Neutral Storm Sky & Spatial Ambient Mist
+     ------------------------------------------------------------------------ */
+  .spatial-sky-backdrop {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+
+  .spatial-aurora-orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(95px);
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .orb-mist-primary {
+    inline-size: 560px;
+    block-size: 560px;
+    inset-block-start: -170px;
+    inset-inline-start: 12%;
+    background: radial-gradient(
+      circle,
+      rgb(255 255 255 / 0.065) 0%,
+      rgb(180 185 194 / 0.025) 60%,
+      transparent 100%
+    );
+  }
+
+  .orb-mist-secondary {
+    inline-size: 620px;
+    block-size: 620px;
+    inset-block-end: -210px;
+    inset-inline-end: 8%;
+    background: radial-gradient(
+      circle,
+      rgb(220 225 232 / 0.05) 0%,
+      rgb(148 154 164 / 0.02) 60%,
+      transparent 100%
+    );
+  }
+
+  .spatial-storm-clouds {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+        circle at 20% 20%,
+        rgb(64 68 76 / 0.22) 0%,
+        transparent 46%
+      ),
+      radial-gradient(
+        circle at 80% 15%,
+        rgb(48 52 58 / 0.26) 0%,
+        transparent 52%
+      );
+  }
+
+  /* ------------------------------------------------------------------------
+     Layer 2: 3D Perspective Spatial Topographic Grid & Neutral Radar
+     ------------------------------------------------------------------------ */
+  .spatial-perspective-stage {
+    position: fixed;
+    inset: 0;
+    perspective: 900px;
+    pointer-events: none;
+    z-index: 1;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .spatial-holo-grid {
+    inline-size: 180dvw;
+    block-size: 95dvh;
+    transform-origin: center bottom;
+    background-image: linear-gradient(
+        to right,
+        rgb(255 255 255 / 0.045) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        to bottom,
+        rgb(255 255 255 / 0.045) 1px,
+        transparent 1px
+      );
+    background-size: 64px 64px;
+    mask-image: radial-gradient(
+      ellipse 65% 65% at 50% 75%,
+      rgb(0 0 0 / 0.9) 10%,
+      transparent 75%
+    );
+    -webkit-mask-image: radial-gradient(
+      ellipse 65% 65% at 50% 75%,
+      rgb(0 0 0 / 0.9) 10%,
+      transparent 75%
+    );
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .spatial-radar-ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 1px solid rgb(255 255 255 / 0.085);
+    box-shadow: 0 0 32px rgb(255 255 255 / 0.035) inset;
+    opacity: 0.35;
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: spatialPulseRing 8s infinite ease-in-out;
+    }
+  }
+
+  .ring-1 {
+    inline-size: 380px;
+    block-size: 380px;
+  }
+
+  .ring-2 {
+    inline-size: 680px;
+    block-size: 680px;
+    animation-delay: -2.6s;
+  }
+
+  .ring-3 {
+    inline-size: 1020px;
+    block-size: 1020px;
+    animation-delay: -5.2s;
+  }
+
+  /* ------------------------------------------------------------------------
+     Layer 3: Rain Animation Canvas
+     ------------------------------------------------------------------------ */
+  .spatial-rain-canvas {
+    position: fixed;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* ------------------------------------------------------------------------
+     Layer 4: Foreground Spatial UI Shell
+     ------------------------------------------------------------------------ */
+  .spatial-ui-shell {
+    position: relative;
+    z-index: 3;
+    min-block-size: 100dvh;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 1.5rem 2rem;
+  }
+
+  /* Floating Spatial HUD Topbar */
+  .spatial-hud-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.875rem;
+    flex-wrap: wrap;
+    max-inline-size: 75rem;
+    inline-size: 100%;
+    margin-inline: auto;
+  }
+
+  .hud-brand-pill,
+  .hud-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-block-size: 2.375rem;
+    padding: 0.55rem 1.05rem;
+    border-radius: var(--radius-pill);
+    background: var(--surface-glass);
+    backdrop-filter: blur(26px) saturate(140%);
+    -webkit-backdrop-filter: blur(26px) saturate(140%);
+    border: 1px solid var(--border-hairline);
+    box-shadow: var(--shadow-pill);
+    color: var(--text-primary);
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+    font-weight: 600;
+  }
+
+  .hud-pill-icon {
+    inline-size: 1rem;
+    block-size: 1rem;
+    flex-shrink: 0;
+    color: var(--text-primary);
+  }
+
+  .hud-motion-btn {
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease,
+      transform 0.2s ease;
+
+    &:hover:not(:disabled) {
+      background: var(--surface-pill-hover);
+      border-color: var(--border-specular);
+    }
+  }
+
+  .hud-pulse-dot {
+    inline-size: 0.52rem;
+    block-size: 0.52rem;
+    border-radius: 50%;
+    background: #f3f4f6;
+    box-shadow: 0 0 10px rgb(255 255 255 / 0.65);
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: pulseDot 2.4s infinite;
+    }
+  }
+
+  .hud-brand-code {
+    color: var(--text-primary);
+    font-weight: 750;
+    letter-spacing: 0.11em;
+  }
+
+  .hud-divider {
+    color: rgb(255 255 255 / 0.35);
+  }
+
+  .hud-brand-tag {
+    color: var(--text-secondary);
+  }
+
+  .hud-telemetry-pills {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+  }
+
+  .sensor-dot {
+    inline-size: 0.48rem;
+    block-size: 0.48rem;
+    border-radius: 50%;
+    background: var(--signal-safe);
+    box-shadow: 0 0 8px color-mix(in oklab, var(--signal-safe) 65%, transparent);
+  }
+
+  /* ------------------------------------------------------------------------
+     Main Center Spatial Frosted Console
+     ------------------------------------------------------------------------ */
+  .spatial-center-stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    padding-block: 1.75rem;
+  }
+
+  .spatial-hero-console {
+    position: relative;
+    inline-size: 100%;
+    max-inline-size: 65rem;
+    container-type: inline-size;
+    container-name: hero-console;
+    border-radius: var(--radius-console);
+    corner-shape: squircle;
+    padding: 2.75rem 2.5rem;
+    background: linear-gradient(
+      155deg var(--in-oklab),
+      rgb(34 38 44 / 0.76) 0%,
+      rgb(18 20 24 / 0.86) 100%
+    );
+    backdrop-filter: blur(32px) saturate(145%);
+    -webkit-backdrop-filter: blur(32px) saturate(145%);
+    border: 1px solid var(--border-hairline);
+    box-shadow: var(--shadow-spatial);
+    text-align: center;
+    transition: transform 0.18s ease-out;
+    overflow: hidden;
+  }
+
+  .spatial-console-glare {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 10%;
+    block-size: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgb(255 255 255 / 0.48),
+      transparent
+    );
+    pointer-events: none;
+  }
+
+  .hero-spatial-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.42rem 0.95rem;
+    border-radius: var(--radius-pill);
+    background: var(--surface-pill);
+    border: 1px solid var(--border-hairline);
+    color: var(--text-kicker);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    margin-block-end: 1.25rem;
+  }
+
+  .badge-wave-icon {
+    inline-size: 1rem;
+    block-size: 1rem;
+    color: var(--text-primary);
+    flex-shrink: 0;
+  }
+
+  .hero-spatial-title {
+    font-size: clamp(2rem, 1.35rem + 2.5vw, 3.25rem);
+    font-weight: 780;
+    line-height: 1.12;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+    margin: 0 auto 1rem;
+    max-inline-size: 20ch;
+    color: var(--text-primary);
+    text-shadow: 0 6px 24px rgb(0 0 0 / 0.45);
+  }
+
+  .title-gradient-highlight {
+    background: linear-gradient(
+      135deg var(--in-oklab),
+      #ffffff 0%,
+      #d4d7dd 55%,
+      #9ca3af 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .hero-spatial-description {
+    font-size: 1.05rem;
+    line-height: 1.6;
+    text-wrap: pretty;
+    color: var(--text-secondary);
+    max-inline-size: 62ch;
+    margin: 0 auto 1.875rem;
+  }
+
+  /* ------------------------------------------------------------------------
+     Primary "Select Your Vehicle" Pill Button (Reference-Style Active Pill)
+     ------------------------------------------------------------------------ */
+  .select-vehicle-trigger-zone {
+    display: flex;
+    justify-content: center;
+    margin-block-end: 0.5rem;
+  }
+
+  .spatial-select-vehicle-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 1rem;
+    min-block-size: 3.5rem;
+    padding: 0.9rem 1.6rem;
+    border-radius: 1.375rem;
+    background: rgb(255 255 255 / 0.1);
+    border: 1px solid var(--border-specular);
+    box-shadow: 0 14px 34px rgb(0 0 0 / 0.36),
+      0 1px 0 rgb(255 255 255 / 0.2) inset;
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: background-color 0.22s ease, border-color 0.22s ease,
+      transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+    text-align: start;
+    min-inline-size: min(22rem, 100%);
+    max-inline-size: 100%;
+
+    &:hover:not(:disabled) {
+      transform: translateY(-2px);
+      background: rgb(255 255 255 / 0.16);
+      border-color: var(--border-active);
+      box-shadow: 0 18px 42px rgb(0 0 0 / 0.45),
+        0 1px 0 rgb(255 255 255 / 0.26) inset;
+    }
+
+    &.is-active {
+      background: var(--surface-pill-active);
+      border-color: var(--border-active);
+    }
+  }
+
+  .btn-vehicle-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 2.85rem;
+    block-size: 2.85rem;
+    border-radius: 0.9rem;
+    background: rgb(255 255 255 / 0.12);
+    border: 1px solid rgb(255 255 255 / 0.2);
+    color: var(--text-primary);
+    flex-shrink: 0;
+  }
+
+  .trigger-vehicle-svg {
+    inline-size: 1.4rem;
+    block-size: 1.4rem;
+  }
+
+  .btn-text-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    flex: 1;
+  }
+
+  .btn-main-label {
+    font-size: 1.12rem;
+    font-weight: 760;
+    letter-spacing: 0.01em;
+    color: var(--text-primary);
+  }
+
+  .btn-sub-label {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    font-weight: 500;
+  }
+
+  .btn-chevron {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-secondary);
+    transition: transform 0.26s ease;
+    padding-inline-start: 0.4rem;
+
+    &.rotated {
+      transform: rotate(180deg);
+    }
+  }
+
+  .trigger-chevron-svg {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
+
+  /* ------------------------------------------------------------------------
+     3 Vehicle Category Buttons Panel (Intrinsic Height Transition)
+     ------------------------------------------------------------------------ */
+  .spatial-category-choices-panel {
+    block-size: 0;
+    opacity: 0;
+    overflow: hidden;
+    transition: block-size 0.34s cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 0.26s ease;
+
+    &.is-expanded {
+      block-size: auto;
+      opacity: 1;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  .choices-panel-inner {
+    margin-block-start: 1.625rem;
+    padding-block-start: 1.625rem;
+    border-block-start: 1px solid var(--border-hairline);
+  }
+
+  .choices-panel-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    margin-block-end: 1.25rem;
+  }
+
+  .choices-step-tag {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--text-kicker);
+  }
+
+  .choices-instruction {
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+  }
+
+  .spatial-category-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.125rem;
+    text-align: start;
+  }
+
+  @container hero-console (inline-size < 46rem) {
+    .spatial-category-cards-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .spatial-category-btn {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 1.375rem 1.25rem;
+    border-radius: var(--radius-card);
+    corner-shape: squircle;
+    background: var(--surface-card);
+    border: 1px solid var(--border-hairline);
+    box-shadow: var(--shadow-card);
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: background-color 0.22s ease, border-color 0.22s ease,
+      transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+    text-align: start;
+
+    &:hover:not(:disabled) {
+      transform: translateY(-4px);
+      background: var(--surface-card-hover);
+      border-color: var(--border-specular);
+      box-shadow: 0 18px 40px rgb(0 0 0 / 0.5),
+        0 1px 0 rgb(255 255 255 / 0.2) inset;
+    }
+
+    &.has-confirmed-vehicle {
+      background: rgb(255 255 255 / 0.14);
+      border-color: var(--border-active);
+      box-shadow: 0 0 0 1px rgb(255 255 255 / 0.22),
+        0 16px 36px rgb(0 0 0 / 0.45);
+    }
+  }
+
+  .cat-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-block-end: 1rem;
+  }
+
+  .cat-icon-orb {
+    inline-size: 3.25rem;
+    block-size: 3.25rem;
+    border-radius: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--surface-pill);
+    border: 1px solid var(--border-hairline);
+    color: var(--text-primary);
+  }
+
+  .vehicle-svg-icon {
+    inline-size: 2.125rem;
+    block-size: 1.5rem;
+  }
+
+  .cat-count-badge {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.3rem 0.7rem;
+    border-radius: var(--radius-pill);
+    background: var(--surface-pill);
+    border: 1px solid var(--border-hairline);
+    color: var(--text-secondary);
+  }
+
+  .cat-card-title {
+    font-size: 1.15rem;
+    font-weight: 760;
+    margin: 0 0 0.375rem;
+    color: var(--text-primary);
+  }
+
+  .cat-card-subtitle {
+    font-size: 0.84rem;
+    line-height: 1.45;
+    color: var(--text-secondary);
+    margin: 0 0 0.875rem;
+  }
+
+  .cat-preview-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    margin-block-end: 1.125rem;
+  }
+
+  .preview-chip {
+    font-size: 0.72rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: 0.5rem;
+    background: rgb(255 255 255 / 0.065);
+    border: 1px solid rgb(255 255 255 / 0.11);
+    color: var(--text-secondary);
+
+    &.more-chip {
+      color: var(--text-primary);
+      border-color: rgb(255 255 255 / 0.22);
+      background: rgb(255 255 255 / 0.12);
+    }
+  }
+
+  .cat-card-action-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-block-start: 0.75rem;
+    border-block-start: 1px solid rgb(255 255 255 / 0.1);
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .inline-arrow-icon {
+    inline-size: 1rem;
+    block-size: 1rem;
+    display: block;
+  }
+
+  .action-arrow {
+    display: inline-flex;
+    transition: transform 0.2s ease;
+  }
+
+  .spatial-category-btn:hover:not(:disabled) .action-arrow {
+    transform: translateX(4px);
+  }
+
+  /* ------------------------------------------------------------------------
+     Confirmed Vehicle Telemetry Dock
+     ------------------------------------------------------------------------ */
+  .spatial-confirmed-vehicle-dock {
+    margin-block-start: 1.5rem;
+    padding: 1.25rem 1.5rem;
+    border-radius: var(--radius-card);
+    corner-shape: squircle;
+    background: linear-gradient(
+      140deg var(--in-oklab),
+      rgb(38 42 48 / 0.72) 0%,
+      rgb(20 23 28 / 0.88) 100%
+    );
+    border: 1px solid var(--border-specular);
+    box-shadow: var(--shadow-card);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+    flex-wrap: wrap;
+    text-align: start;
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: spatialRevealIn 0.26s ease-out;
+    }
+
+    &.is-emergency {
+      background: linear-gradient(
+        140deg var(--in-oklab),
+        color-mix(in oklab, var(--signal-emergency) 12%, rgb(34 36 42 / 0.82)) 0%,
+        rgb(20 22 26 / 0.9) 100%
+      );
+      border-color: color-mix(in oklab, var(--signal-emergency) 44%, transparent);
+    }
+  }
+
+  .confirmed-vehicle-info {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex: 1;
+    min-inline-size: min(16rem, 100%);
+  }
+
+  .confirmed-icon-box {
+    inline-size: 3.625rem;
+    block-size: 3.625rem;
+    border-radius: 1rem;
+    background: var(--surface-pill);
+    border: 1px solid var(--border-specular);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-primary);
+    flex-shrink: 0;
+  }
+
+  .confirmed-meta-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-block-end: 0.25rem;
+  }
+
+  .confirmed-category-tag {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-kicker);
+  }
+
+  .confirmed-clearance-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 0.15rem 0.6rem;
+    border-radius: var(--radius-pill);
+    background: var(--surface-pill-hover);
+    border: 1px solid var(--border-specular);
+    color: var(--text-primary);
+  }
+
+  .inline-check-icon {
+    inline-size: 0.85rem;
+    block-size: 0.85rem;
+    flex-shrink: 0;
+  }
+
+  .confirmed-vehicle-title {
+    margin: 0 0 0.2rem;
+    font-size: 1.12rem;
+    font-weight: 760;
+    color: var(--text-primary);
+  }
+
+  .confirmed-vehicle-desc {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+  }
+
+  .confirmed-dock-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    flex-wrap: wrap;
+  }
+
+  .spatial-change-type-btn {
+    min-block-size: 2.5rem;
+    padding: 0.6rem 1rem;
+    border-radius: 0.75rem;
+    background: var(--surface-pill);
+    border: 1px solid var(--border-hairline);
+    color: var(--text-primary);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+
+    &:hover:not(:disabled) {
+      background: var(--surface-pill-hover);
+      border-color: var(--border-specular);
+    }
+  }
+
+  .spatial-launch-nav-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-block-size: 2.6rem;
+    padding: 0.65rem 1.25rem;
+    border-radius: 0.75rem;
+    background: var(--surface-light);
+    border: 1px solid rgb(255 255 255 / 0.85);
+    color: var(--ink-on-light);
+    font-size: 0.86rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 10px 26px rgb(0 0 0 / 0.42);
+    transition: background-color 0.2s ease, transform 0.2s ease;
+
+    &:hover:not(:disabled) {
+      background: var(--surface-light-hover);
+      transform: translateY(-1px);
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     Bottom Spatial HUD Footer
+     ------------------------------------------------------------------------ */
+  .spatial-hud-footer {
+    max-inline-size: 75rem;
+    inline-size: 100%;
+    margin-inline: auto;
+    display: flex;
+    justify-content: center;
+  }
+
+  .footer-depth-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding: 0.625rem 1.375rem;
+    border-radius: var(--radius-pill);
+    background: var(--surface-glass);
+    backdrop-filter: blur(22px) saturate(140%);
+    -webkit-backdrop-filter: blur(22px) saturate(140%);
+    border: 1px solid var(--border-hairline);
+    box-shadow: var(--shadow-pill);
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+  }
+
+  .legend-title {
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--text-kicker);
+  }
+
+  .depth-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 600;
+
+    & i {
+      display: inline-block;
+      inline-size: 0.5rem;
+      block-size: 0.5rem;
+      border-radius: 50%;
+    }
+
+    &.safe i {
+      background: var(--signal-safe);
+    }
+
+    &.moderate i {
+      background: var(--signal-moderate);
+    }
+
+    &.deep i {
+      background: var(--signal-deep);
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     Native Modal <dialog> (Top Layer + Scroll Containment + Entry/Exit)
+     ------------------------------------------------------------------------ */
+  .spatial-dialog {
+    margin: auto;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--text-primary);
+    inline-size: min(57.5rem, calc(100dvw - 2rem));
+    max-inline-size: 100%;
+    max-block-size: 90dvh;
+    overflow: visible;
+    opacity: 0;
+    transition-property: opacity, transform, display, overlay;
+    transition-duration: 0.24s;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    transition-behavior: allow-discrete;
+
+    @media (prefers-reduced-motion: no-preference) {
+      transform: scale(0.94) translateY(10px);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition-duration: 0.1s;
+    }
+
+    &:modal {
+      overscroll-behavior: contain;
+    }
+
+    &::backdrop {
+      overflow: hidden;
+      overscroll-behavior: contain;
+      background-color: rgb(6 8 10 / 0);
+      backdrop-filter: blur(0px);
+      -webkit-backdrop-filter: blur(0px);
+      transition-property: background-color, backdrop-filter, display, overlay;
+      transition-duration: 0.24s;
+      transition-timing-function: ease-out;
+      transition-behavior: allow-discrete;
+
+      @media (prefers-reduced-motion: reduce) {
+        transition-duration: 0.1s;
+      }
+    }
+  }
+
+  :is(.spatial-dialog[open]):where(:not([data-closing])) {
+    display: flex;
+    opacity: 1;
+
+    @starting-style {
+      opacity: 0;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transform: scale(1) translateY(0);
+
+      @starting-style {
+        transform: scale(0.94) translateY(10px);
+      }
+    }
+
+    &::backdrop {
+      background-color: rgb(6 8 10 / 0.68);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+
+      @starting-style {
+        background-color: rgb(6 8 10 / 0);
+        backdrop-filter: blur(0px);
+        -webkit-backdrop-filter: blur(0px);
+      }
+    }
+  }
+
+  .spatial-modal-window {
+    position: relative;
+    inline-size: 100%;
+    max-block-size: 90dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    container-type: inline-size;
+    container-name: dialog-content;
+    border-radius: var(--radius-dialog);
+    corner-shape: squircle;
+    padding: 2rem;
+    background: linear-gradient(
+      155deg var(--in-oklab),
+      rgb(34 38 44 / 0.88) 0%,
+      rgb(18 20 24 / 0.94) 100%
+    );
+    backdrop-filter: blur(36px) saturate(145%);
+    -webkit-backdrop-filter: blur(36px) saturate(145%);
+    border: 1px solid var(--border-specular);
+    box-shadow: 0 36px 90px rgb(0 0 0 / 0.78),
+      0 1px 0 rgb(255 255 255 / 0.22) inset;
+    color: var(--text-primary);
+  }
+
+  .spatial-modal-glare {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 12%;
+    block-size: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgb(255 255 255 / 0.52),
+      transparent
+    );
+    pointer-events: none;
+  }
+
+  .spatial-modal-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-block-end: 1.5rem;
+  }
+
+  .spatial-modal-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--text-kicker);
+    margin-block-end: 0.375rem;
+  }
+
+  .kicker-dot {
+    inline-size: 0.45rem;
+    block-size: 0.45rem;
+    border-radius: 50%;
+    background: var(--text-primary);
+  }
+
+  .spatial-modal-title {
+    margin: 0 0 0.375rem;
+    font-size: clamp(1.35rem, 1.15rem + 0.8vw, 1.65rem);
+    font-weight: 760;
+    text-wrap: balance;
+    color: var(--text-primary);
+  }
+
+  .spatial-modal-subtitle {
+    margin: 0;
+    font-size: 0.92rem;
+    text-wrap: pretty;
+    color: var(--text-secondary);
+    max-inline-size: 62ch;
+  }
+
+  .spatial-modal-close {
+    min-inline-size: 2.5rem;
+    min-block-size: 2.5rem;
+    border-radius: 50%;
+    background: var(--surface-pill);
+    border: 1px solid var(--border-hairline);
+    color: var(--text-primary);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.2s ease, transform 0.2s ease;
+    flex-shrink: 0;
+
+    &:hover:not(:disabled) {
+      background: var(--surface-pill-hover);
+      transform: scale(1.05);
+    }
+  }
+
+  .modal-close-icon {
+    inline-size: 1.1rem;
+    block-size: 1.1rem;
+  }
+
+  /* Modal Vehicle Option Cards Grid */
+  .spatial-vehicle-grid {
+    display: grid;
+    gap: 0.875rem;
+    margin-block-end: 1.625rem;
+
+    &.grid-standard {
+      grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    }
+
+    &.grid-dense {
+      grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
+    }
+  }
+
+  .spatial-vehicle-option-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 1.125rem;
+    border-radius: 1.25rem;
+    corner-shape: squircle;
+    background: var(--surface-card);
+    border: 1px solid var(--border-hairline);
+    box-shadow: 0 10px 24px rgb(0 0 0 / 0.28);
+    color: var(--text-primary);
+    text-align: start;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease,
+      transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+
+    &:hover:not(:disabled) {
+      transform: translateY(-2px);
+      background: var(--surface-card-hover);
+      border-color: var(--border-specular);
+    }
+
+    &.is-selected {
+      background: var(--surface-pill-active);
+      border-color: var(--border-active);
+      box-shadow: 0 0 0 1px rgb(255 255 255 / 0.26),
+        0 14px 32px rgb(0 0 0 / 0.42);
+    }
+  }
+
+  .vehicle-option-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-block-end: 0.75rem;
+  }
+
+  .vehicle-option-icon-wrap {
+    inline-size: 2.875rem;
+    block-size: 2.875rem;
+    border-radius: 0.875rem;
+    background: var(--surface-pill);
+    border: 1px solid var(--border-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-primary);
+    flex-shrink: 0;
+  }
+
+  .vehicle-option-badges {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.3rem;
+  }
+
+  .clearance-pill {
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.2rem 0.55rem;
+    border-radius: var(--radius-pill);
+    background: var(--surface-pill);
+    border: 1px solid var(--border-hairline);
+    color: var(--text-secondary);
+  }
+
+  .selected-check-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.7rem;
+    font-weight: 760;
+    padding: 0.16rem 0.55rem;
+    border-radius: var(--radius-pill);
+    background: var(--surface-light);
+    color: var(--ink-on-light);
+  }
+
+  .vehicle-option-name {
+    margin: 0 0 0.25rem;
+    font-size: 1.08rem;
+    font-weight: 760;
+    color: var(--text-primary);
+  }
+
+  .vehicle-option-tier {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-kicker);
+    margin-block-end: 0.375rem;
+  }
+
+  .vehicle-option-desc {
+    margin: 0;
+    font-size: 0.8rem;
+    line-height: 1.44;
+    color: var(--text-secondary);
+  }
+
+  /* Modal Footer */
+  .spatial-modal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding-block-start: 1.125rem;
+    border-block-start: 1px solid var(--border-hairline);
+  }
+
+  .modal-selection-status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    font-size: 0.88rem;
+  }
+
+  .status-label {
+    color: var(--text-kicker);
+  }
+
+  .status-value {
+    color: var(--text-primary);
+  }
+
+  .status-clearance {
+    color: var(--text-secondary);
+    font-weight: 600;
+  }
+
+  .status-placeholder {
+    color: var(--text-kicker);
+    font-style: italic;
+  }
+
+  .modal-footer-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+  }
+
+  .spatial-btn-secondary {
+    min-block-size: 2.5rem;
+    padding: 0.6rem 1.125rem;
+    border-radius: 0.75rem;
+    background: var(--surface-pill);
+    border: 1px solid var(--border-hairline);
+    color: var(--text-primary);
+    font-size: 0.86rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+
+    &:hover:not(:disabled) {
+      background: var(--surface-pill-hover);
+      border-color: var(--border-specular);
+    }
+  }
+
+  .spatial-btn-confirm {
+    min-block-size: 2.5rem;
+    padding: 0.6rem 1.375rem;
+    border-radius: 0.75rem;
+    background: var(--surface-light);
+    border: 1px solid rgb(255 255 255 / 0.85);
+    color: var(--ink-on-light);
+    font-size: 0.86rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 10px 24px rgb(0 0 0 / 0.35);
+    transition: background-color 0.2s ease, transform 0.2s ease;
+
+    &:hover:not(:disabled) {
+      background: var(--surface-light-hover);
+      transform: translateY(-1px);
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+  }
+
+  @container dialog-content (inline-size < 34rem) {
+    .spatial-modal-window {
+      padding: 1.375rem;
+    }
+
+    .spatial-modal-footer {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .modal-footer-actions {
+      justify-content: flex-end;
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     Responsive & Coarse Pointer Adjustments
+     ------------------------------------------------------------------------ */
+  @media (max-width: 56rem) {
+    .spatial-hero-console {
+      padding: 2rem 1.375rem;
+    }
+
+    .spatial-ui-shell {
+      padding: 1rem;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .spatial-ui-shell button,
+    .spatial-dialog button {
+      min-block-size: 2.75rem;
+      min-inline-size: 2.75rem;
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     Forced Colors Mode (Windows High Contrast)
+     ------------------------------------------------------------------------ */
+  @media (forced-colors: active) {
+    .hud-brand-pill,
+    .hud-pill,
+    .spatial-hero-console,
+    .spatial-category-btn,
+    .spatial-confirmed-vehicle-dock,
+    .footer-depth-legend,
+    .spatial-modal-window,
+    .spatial-vehicle-option-card {
+      border: 1px solid CanvasText;
+      background: Canvas;
+      color: CanvasText;
+    }
+
+    .title-gradient-highlight {
+      -webkit-text-fill-color: CanvasText;
+      color: CanvasText;
+    }
+
+    .spatial-select-vehicle-btn,
+    .spatial-change-type-btn,
+    .spatial-launch-nav-btn,
+    .spatial-modal-close,
+    .spatial-btn-secondary,
+    .spatial-btn-confirm {
+      border: 1px solid ButtonBorder;
+    }
+
+    .spatial-category-btn.has-confirmed-vehicle,
+    .spatial-vehicle-option-card.is-selected,
+    .spatial-select-vehicle-btn.is-active {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
+
+    :where(button, a:any-link):focus-visible {
+      outline: 3px solid Highlight;
+      outline-offset: 3px;
+    }
+  }
+}
+
+@layer utilities {
+  .visually-hidden:where(:not(:focus-within, :active)) {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    inline-size: 1px !important;
+    block-size: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+  }
+}
+
+@keyframes spatialPulseRing {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 0.48;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes pulseDot {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.2);
+    opacity: 0.65;
+  }
+}
+
+@keyframes spatialRevealIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
