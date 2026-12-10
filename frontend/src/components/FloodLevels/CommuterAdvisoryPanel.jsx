@@ -13,6 +13,7 @@ export default function CommuterAdvisoryPanel({
   lang = 'en',
 }) {
   const rowByCode = new Map(floodRows.map((r) => [r.nodeCode, r]))
+  const hasSignificantFlood = floodRows.some((r) => r.waterDepthCm >= 25)
 
   return (
     <section
@@ -38,21 +39,32 @@ export default function CommuterAdvisoryPanel({
             {t(lang, 'railCarouselHeading')}
           </h3>
           <div className="commuter-item-list">
-            {TRANSIT_LINES.map((line) => (
-              <div key={line.id} className="commuter-card">
-                <div className="commuter-card-top">
-                  <strong>{line.name}</strong>
-                  <span className={`transit-pill status-${line.status}`}>
-                    {line.status === 'normal'
-                      ? t(lang, 'filterPassable')
-                      : t(lang, 'filterCaution')}
-                  </span>
+            {TRANSIT_LINES.map((line) => {
+              const linked = rowByCode.get(line.corridorCode)
+              const isCaution =
+                linked != null && linked.waterDepthCm >= line.cautionThresholdCm
+              const note = isCaution
+                ? lang === 'fil'
+                  ? line.cautionNoteFil
+                  : line.cautionNoteEn
+                : lang === 'fil'
+                  ? line.normalNoteFil
+                  : line.normalNoteEn
+
+              return (
+                <div key={line.id} className="commuter-card">
+                  <div className="commuter-card-top">
+                    <strong>{line.name}</strong>
+                    <span
+                      className={`transit-pill status-${isCaution ? 'caution' : 'normal'}`}
+                    >
+                      {isCaution ? t(lang, 'filterCaution') : t(lang, 'filterPassable')}
+                    </span>
+                  </div>
+                  <p className="commuter-card-note">{note}</p>
                 </div>
-                <p className="commuter-card-note">
-                  {lang === 'fil' ? line.noteFil : line.noteEn}
-                </p>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </div>
 
@@ -75,6 +87,14 @@ export default function CommuterAdvisoryPanel({
                     vehicle.maxSafeCm
                   )
                 : rawPass
+              const isFlooded = (linked?.waterDepthCm ?? 0) >= 20
+              const note = isFlooded
+                ? lang === 'fil'
+                  ? term.floodNoteFil
+                  : term.floodNoteEn
+                : lang === 'fil'
+                  ? term.dryNoteFil
+                  : term.dryNoteEn
 
               return (
                 <div key={term.id} className="commuter-card">
@@ -85,9 +105,7 @@ export default function CommuterAdvisoryPanel({
                     </span>
                   </div>
                   <div className="commuter-modes">{term.modes}</div>
-                  <p className="commuter-card-note">
-                    {lang === 'fil' ? term.noteFil : term.noteEn}
-                  </p>
+                  <p className="commuter-card-note">{note}</p>
                 </div>
               )
             })}
@@ -100,18 +118,32 @@ export default function CommuterAdvisoryPanel({
             {t(lang, 'librengSakayHeading')}
           </h3>
           <div className="commuter-item-list">
-            {RESCUE_STAGING_POINTS.map((point) => (
-              <div key={point.id} className="commuter-card">
-                <div className="commuter-card-top">
-                  <strong>{point.title}</strong>
-                  <span className="transit-pill status-normal">Active</span>
+            {RESCUE_STAGING_POINTS.map((point) => {
+              const schedule = hasSignificantFlood
+                ? lang === 'fil'
+                  ? point.activeScheduleFil
+                  : point.activeScheduleEn
+                : lang === 'fil'
+                  ? point.standbyScheduleFil
+                  : point.standbyScheduleEn
+
+              return (
+                <div key={point.id} className="commuter-card">
+                  <div className="commuter-card-top">
+                    <strong>{point.title}</strong>
+                    <span
+                      className={`transit-pill status-${hasSignificantFlood ? 'normal' : 'caution'}`}
+                    >
+                      {hasSignificantFlood
+                        ? t(lang, 'rescueActive')
+                        : t(lang, 'rescueStandby')}
+                    </span>
+                  </div>
+                  <div className="commuter-modes">{point.location}</div>
+                  <p className="commuter-card-note">{schedule}</p>
                 </div>
-                <div className="commuter-modes">{point.location}</div>
-                <p className="commuter-card-note">
-                  {lang === 'fil' ? point.scheduleFil : point.scheduleEn}
-                </p>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </div>
       </div>

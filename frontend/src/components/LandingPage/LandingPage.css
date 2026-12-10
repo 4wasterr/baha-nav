@@ -294,6 +294,45 @@
     flex-wrap: wrap;
   }
 
+  .weather-pill {
+    &.tier-clear {
+      color: var(--signal-safe);
+      border-color: color-mix(in oklab, var(--signal-safe) 35%, transparent);
+    }
+
+    &.tier-light {
+      color: #0284c7;
+      border-color: color-mix(in oklab, #0284c7 38%, transparent);
+    }
+
+    &.tier-yellow {
+      color: var(--signal-caution);
+      border-color: color-mix(in oklab, var(--signal-caution) 42%, transparent);
+    }
+
+    &.tier-orange,
+    &.tier-red {
+      color: var(--signal-danger);
+      border-color: color-mix(in oklab, var(--signal-danger) 45%, transparent);
+    }
+  }
+
+  .sensor-pill {
+    &.is-live {
+      color: var(--signal-safe);
+      border-color: color-mix(in oklab, var(--signal-safe) 35%, transparent);
+
+      & .hud-pill-icon {
+        color: var(--signal-safe);
+      }
+    }
+
+    &.is-offline {
+      color: var(--signal-caution);
+      border-color: color-mix(in oklab, var(--signal-caution) 38%, transparent);
+    }
+  }
+
   .hud-sos-btn {
     cursor: pointer;
     border-color: color-mix(in oklab, var(--signal-danger) 55%, transparent);

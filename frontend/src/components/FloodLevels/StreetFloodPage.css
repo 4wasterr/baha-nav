@@ -743,12 +743,30 @@
     min-inline-size: 16rem;
   }
 
+  .advisory-meta-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    margin-block-end: 0.18rem;
+  }
+
   .advisory-updated {
     display: inline-block;
     font-family: var(--font-mono);
     font-size: 0.68rem;
     color: var(--ink-muted);
-    margin-block-end: 0.18rem;
+  }
+
+  .field-verified-pill {
+    padding: 0.08rem 0.42rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid color-mix(in oklab, var(--signal-safe) 40%, transparent);
+    background: color-mix(in oklab, var(--signal-safe) 10%, var(--surface-solid));
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 600;
+    color: var(--signal-safe);
   }
 
   .advisory-text {
@@ -1389,14 +1407,17 @@
   }
 
   .rainfall-tier-pill.tier-yellow,
-  .river-risk-pill.risk-elevated {
+  .river-risk-pill.risk-elevated,
+  .river-risk-pill.status-alert {
     color: var(--signal-caution);
     border-color: color-mix(in oklab, var(--signal-caution) 45%, transparent);
   }
 
   .rainfall-tier-pill.tier-orange,
   .rainfall-tier-pill.tier-red,
-  .river-risk-pill.risk-high {
+  .river-risk-pill.risk-high,
+  .river-risk-pill.status-alarm,
+  .river-risk-pill.status-critical {
     color: var(--signal-danger);
     border-color: color-mix(in oklab, var(--signal-danger) 45%, transparent);
   }
@@ -1438,10 +1459,23 @@
     background: var(--surface-solid);
   }
 
+  .station-chip-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.35rem;
+  }
+
   .station-name {
     font-size: 0.78rem;
     font-weight: 600;
     color: var(--ink-primary);
+  }
+
+  .station-gauge-tag {
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    color: var(--ink-muted);
   }
 
   .station-mm {

@@ -10,10 +10,29 @@ const RAIN_TIER_KEY = {
   unknown: 'rainAlertUnknown',
 }
 
+const RIVER_STATUS_KEY = {
+  normal: 'riverStatusNormal',
+  alert: 'riverStatusAlert',
+  alarm: 'riverStatusAlarm',
+  critical: 'riverStatusCritical',
+}
+
 const RIVER_RISK_KEY = {
   normal: 'riverNormal',
   elevated: 'riverElevated',
   high: 'riverHigh',
+}
+
+function formatObservedClock(iso) {
+  if (!iso) return null
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return null
+  return d.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'Asia/Manila',
+  })
 }
 
 export default function LiveHydrologyPanel({
@@ -26,6 +45,7 @@ export default function LiveHydrologyPanel({
   const rivers = hydrology?.rivers
   const hasRainfall = rainfall?.source === 'live' && rainfall?.stations?.length > 0
   const hasRivers = rivers?.source === 'live' && rivers?.basins?.length > 0
+  const isWaterLevelMode = rivers?.telemetryType === 'water-level'
 
   const alertTier = rainfall?.alertLevel || 'unknown'
   const viaLabel =
@@ -34,6 +54,16 @@ export default function LiveHydrologyPanel({
       : hydrology?.via === 'direct-open-meteo'
         ? t(lang, 'viaDirectApi')
         : null
+
+  const observedClock = formatObservedClock(
+    rainfall?.observedAt || rivers?.observedAt || hydrology?.updatedAt
+  )
+  const maxNext6hRain =
+    rainfall?.maxNext6hRainMm ??
+    (hasRainfall
+      ? Math.max(...rainfall.stations.map((s) => Number(s.next6hRainMm ?? 0)))
+      : 0)
+  const weatherSummary = rainfall?.weatherSummary
 
   return (
     <section
@@ -52,6 +82,17 @@ export default function LiveHydrologyPanel({
         </div>
 
         <div className="hydrology-source-wrap">
+          {observedClock && (
+            <span className="hydrology-via-badge">
+              {t(lang, 'observedAtLabel', { time: `${observedClock} PST` })}
+            </span>
+          )}
+          {weatherSummary?.temperatureC != null && (
+            <span className="hydrology-via-badge">
+              {weatherSummary.temperatureC}°C · {weatherSummary.humidityPct ?? '--'}% RH ·{' '}
+              {weatherSummary.windKmh ?? '--'} km/h
+            </span>
+          )}
           {loading && (
             <span className="hydrology-via-badge">{t(lang, 'hydrologyLoading')}</span>
           )}
@@ -77,9 +118,7 @@ export default function LiveHydrologyPanel({
                 <strong>{rainfall.maxPrecipitationMm ?? 0} mm/h</strong>
                 <span>
                   {t(lang, 'next6hRain', {
-                    mm:
-                      rainfall.stations[0]?.next6hRainMm ??
-                      Math.max(...rainfall.stations.map((s) => s.next6hRainMm)),
+                    mm: maxNext6hRain,
                     prob: rainfall.maxNext6hProb ?? 0,
                   })}
                 </span>
@@ -88,11 +127,19 @@ export default function LiveHydrologyPanel({
               <div className="rainfall-station-grid">
                 {rainfall.stations.map((station) => (
                   <div key={station.id} className="rainfall-station-chip">
-                    <span className="station-name">{station.name}</span>
+                    <div className="station-chip-top">
+                      <span className="station-name">{station.name}</span>
+                      {station.gaugeName && (
+                        <span className="station-gauge-tag">{station.gaugeName}</span>
+                      )}
+                    </div>
                     <strong className="station-mm">
                       {station.precipitationMm} mm/h
                     </strong>
                     <span className="station-next">
+                      {station.observed3hMm != null
+                        ? `3h: ${station.observed3hMm} mm · `
+                        : ''}
                       6h: {station.next6hRainMm} mm ({station.next6hMaxProb}%)
                     </span>
                   </div>
@@ -106,58 +153,109 @@ export default function LiveHydrologyPanel({
           )}
         </div>
 
-        {/* Major River Basins Card */}
+        {/* Major River Water Levels / Basins Card */}
         <div className="hydrology-card river-summary-card">
           <div className="hydrology-card-top">
             <h3 className="hydrology-card-title">
-              {t(lang, 'riverBasinsHeading')}
+              {t(
+                lang,
+                isWaterLevelMode ? 'riverBasinsHeading' : 'riverDischargeHeading'
+              )}
             </h3>
-            <span className="hydrology-provider-tag">GloFAS v4</span>
+            <span className="hydrology-provider-tag">
+              {rivers?.provider || (isWaterLevelMode ? 'DOST-PAGASA / MMDA' : 'GloFAS v4')}
+            </span>
           </div>
 
           {hasRivers ? (
             <div className="river-basin-list">
-              {rivers.basins.map((basin) => (
-                <div key={basin.id} className="river-basin-row">
-                  <div className="river-basin-info">
-                    <div className="river-basin-title-line">
-                      <strong>{basin.name}</strong>
-                      <span className={`river-risk-pill risk-${basin.riskLevel}`}>
-                        {t(lang, RIVER_RISK_KEY[basin.riskLevel] || 'riverNormal')}
-                      </span>
-                    </div>
-                    <div className="river-basin-metrics">
-                      <span>
-                        {t(lang, 'currentDischarge')}:{' '}
-                        <strong>{basin.currentM3s} m³/s</strong>
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>
-                        {t(lang, 'peak7dDischarge', { val: basin.peak7dM3s })}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>{translateTrend(lang, basin.trend)}</span>
-                    </div>
-                  </div>
+              {rivers.basins.map((basin) => {
+                const statusKey = isWaterLevelMode
+                  ? RIVER_STATUS_KEY[basin.status] || 'riverStatusNormal'
+                  : RIVER_RISK_KEY[basin.riskLevel] || 'riverNormal'
+                const deltaPrefix =
+                  basin.delta1hM > 0 ? '+' : ''
 
-                  {onLocateBasin && (
-                    <button
-                      type="button"
-                      className="hospital-locate-btn river-locate-btn"
-                      onClick={() =>
-                        onLocateBasin({
-                          lat: basin.lat,
-                          lng: basin.lng,
-                          key: `${basin.id}-${Date.now()}`,
-                        })
-                      }
-                    >
-                      <SpatialUiIcon name="mapPin" className="subpanel-icon" />
-                      <span>{t(lang, 'locateOnMap')}</span>
-                    </button>
-                  )}
-                </div>
-              ))}
+                return (
+                  <div key={basin.id} className="river-basin-row">
+                    <div className="river-basin-info">
+                      <div className="river-basin-title-line">
+                        <strong>{basin.name}</strong>
+                        <span
+                          className={`river-risk-pill risk-${basin.riskLevel} status-${basin.status || basin.riskLevel}`}
+                        >
+                          {t(lang, statusKey)}
+                        </span>
+                        {basin.agency && (
+                          <span className="hydrology-provider-tag">{basin.agency}</span>
+                        )}
+                      </div>
+                      {isWaterLevelMode ? (
+                        <div className="river-basin-metrics">
+                          <span>
+                            {t(lang, 'currentWaterLevel')}:{' '}
+                            <strong>{Number(basin.waterLevelM).toFixed(2)} m</strong>
+                          </span>
+                          {basin.alertLevelM != null && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>
+                                {t(lang, 'waterThresholds', {
+                                  alert: Number(basin.alertLevelM).toFixed(2),
+                                  alarm: Number(basin.alarmLevelM ?? basin.alertLevelM).toFixed(2),
+                                  crit: Number(basin.criticalLevelM ?? basin.alarmLevelM ?? basin.alertLevelM).toFixed(2),
+                                })}
+                              </span>
+                            </>
+                          )}
+                          {basin.delta1hM != null && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>
+                                {t(lang, 'delta1hLabel', {
+                                  delta: `${deltaPrefix}${Number(basin.delta1hM).toFixed(2)}`,
+                                })}
+                              </span>
+                            </>
+                          )}
+                          <span aria-hidden="true">·</span>
+                          <span>{translateTrend(lang, basin.trend)}</span>
+                        </div>
+                      ) : (
+                        <div className="river-basin-metrics">
+                          <span>
+                            {t(lang, 'currentDischarge')}:{' '}
+                            <strong>{basin.currentM3s} m³/s</strong>
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            {t(lang, 'peak7dDischarge', { val: basin.peak7dM3s })}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span>{translateTrend(lang, basin.trend)}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {onLocateBasin && (
+                      <button
+                        type="button"
+                        className="hospital-locate-btn river-locate-btn"
+                        onClick={() =>
+                          onLocateBasin({
+                            lat: basin.lat,
+                            lng: basin.lng,
+                            key: `${basin.id}-${Date.now()}`,
+                          })
+                        }
+                      >
+                        <SpatialUiIcon name="mapPin" className="subpanel-icon" />
+                        <span>{t(lang, 'locateOnMap')}</span>
+                      </button>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           ) : (
             <p className="hydrology-fallback-note">

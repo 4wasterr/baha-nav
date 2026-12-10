@@ -9,9 +9,23 @@ function isDarkSchemeActive() {
   return window.matchMedia('(prefers-color-scheme: dark)').matches
 }
 
-export default function RainCanvas({ mouseOffset = { x: 0, y: 0 }, paused = false }) {
+const INTENSITY_PRESETS = {
+  clear: { densityScale: 0.18, speedScale: 0.72, alphaScale: 0.45 },
+  unknown: { densityScale: 0.25, speedScale: 0.78, alphaScale: 0.55 },
+  light: { densityScale: 0.48, speedScale: 0.88, alphaScale: 0.78 },
+  yellow: { densityScale: 0.85, speedScale: 1.0, alphaScale: 1.0 },
+  orange: { densityScale: 1.15, speedScale: 1.15, alphaScale: 1.18 },
+  red: { densityScale: 1.45, speedScale: 1.28, alphaScale: 1.32 },
+}
+
+export default function RainCanvas({
+  mouseOffset = { x: 0, y: 0 },
+  paused = false,
+  intensity = 'clear',
+}) {
   const canvasRef = useRef(null)
   const mouseRef = useRef(mouseOffset)
+  const preset = INTENSITY_PRESETS[intensity] || INTENSITY_PRESETS.clear
 
   useEffect(() => {
     mouseRef.current = mouseOffset
@@ -42,15 +56,16 @@ export default function RainCanvas({ mouseOffset = { x: 0, y: 0 }, paused = fals
 
     configureSize()
 
-    const dropCount = Math.min(160, Math.floor((width * height) / 8400))
+    const baseDropCount = Math.min(160, Math.floor((width * height) / 8400))
+    const dropCount = Math.max(12, Math.round(baseDropCount * preset.densityScale))
     const drops = Array.from({ length: dropCount }, () => createDrop(width, height, true))
     const ripples = []
 
     function createDrop(w, h, randomY = false) {
       const layer = Math.random() < 0.2 ? 2 : Math.random() < 0.6 ? 1 : 0
-      const speedBase = layer === 2 ? 14.5 : layer === 1 ? 10.5 : 7
+      const speedBase = (layer === 2 ? 14.5 : layer === 1 ? 10.5 : 7) * preset.speedScale
       const lengthBase = layer === 2 ? 28 : layer === 1 ? 19 : 11
-      const alphaBase = layer === 2 ? 0.11 : layer === 1 ? 0.075 : 0.045
+      const alphaBase = (layer === 2 ? 0.11 : layer === 1 ? 0.075 : 0.045) * preset.alphaScale
 
       return {
         x: Math.random() * (w + 300) - 150,
@@ -229,7 +244,7 @@ export default function RainCanvas({ mouseOffset = { x: 0, y: 0 }, paused = fals
       motionQuery.removeEventListener('change', syncLoop)
       schemeQuery.removeEventListener('change', syncLoop)
     }
-  }, [paused])
+  }, [paused, preset.alphaScale, preset.densityScale, preset.speedScale])
 
   return <canvas ref={canvasRef} className="spatial-rain-canvas" aria-hidden="true" />
 }

@@ -77,6 +77,7 @@ class AdminDashboardController extends Controller
             'advisory' => trim((string) ($validated['advisory'] ?? 'Monitored corridor active.')),
             'updated_by' => $request->user()->id,
             'observed_at' => now(),
+            'is_manual_override' => true,
         ]);
 
         FloodReport::create([

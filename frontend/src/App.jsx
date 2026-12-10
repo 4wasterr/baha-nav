@@ -4,6 +4,7 @@ import LandingPage from './components/LandingPage/LandingPage'
 import RouteSetupDialog from './components/LandingPage/RouteSetupDialog'
 import SosHotlinesDialog from './components/LandingPage/SosHotlinesDialog'
 import StreetFloodPage from './components/FloodLevels/StreetFloodPage'
+import { useLiveTelemetry } from './hooks/useLiveTelemetry'
 
 function readStoredScheme() {
   try {
@@ -48,6 +49,16 @@ export default function App() {
 
   const landingHeadingRef = useRef(null)
   const floodHeadingRef = useRef(null)
+
+  const {
+    hydrology,
+    floodRows,
+    dataSource,
+    isLoading: isTelemetryLoading,
+    isRefreshing: isTelemetryRefreshing,
+    lastSyncedAt,
+    refresh: refreshTelemetry,
+  } = useLiveTelemetry()
 
   const resolvedTheme = resolveScheme(storedScheme, systemDark)
 
@@ -173,6 +184,13 @@ export default function App() {
           onOpenSos={() => setIsSosOpen(true)}
           isRainPaused={isRainPaused}
           onToggleRain={() => setIsRainPaused((prev) => !prev)}
+          floodRows={floodRows}
+          dataSource={dataSource}
+          liveHydrology={hydrology}
+          isHydrologyLoading={isTelemetryLoading}
+          isRefreshing={isTelemetryRefreshing}
+          lastSyncedAt={lastSyncedAt}
+          onRefresh={refreshTelemetry}
           onBack={() => navigateWithTransition('landing', confirmedVehicle)}
           headingRef={floodHeadingRef}
         />
@@ -190,6 +208,10 @@ export default function App() {
           onToggleVehicleChoices={() => setShowVehicleChoices((prev) => !prev)}
           isRainPaused={isRainPaused}
           onToggleRain={() => setIsRainPaused((prev) => !prev)}
+          hydrology={hydrology}
+          dataSource={dataSource}
+          isTelemetryLoading={isTelemetryLoading}
+          lastSyncedAt={lastSyncedAt}
           onProceed={(vehicle) =>
             navigateWithTransition('flood-levels', vehicle)
           }

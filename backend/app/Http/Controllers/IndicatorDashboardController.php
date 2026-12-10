@@ -49,6 +49,7 @@ class IndicatorDashboardController extends Controller
             'advisory' => $advisory !== '' ? $advisory : $corridor->advisory,
             'updated_by' => $request->user()->id,
             'observed_at' => now(),
+            'is_manual_override' => true,
         ]);
 
         FloodReport::create([

@@ -20,6 +20,7 @@ class FloodCorridor extends Model
         'advisory',
         'updated_by',
         'observed_at',
+        'is_manual_override',
     ];
 
     protected function casts(): array
@@ -27,6 +28,7 @@ class FloodCorridor extends Model
         return [
             'water_depth_cm' => 'integer',
             'observed_at' => 'datetime',
+            'is_manual_override' => 'boolean',
         ];
     }
 

@@ -85,12 +85,28 @@ function buildRiverPopupNode(basin) {
 
   const metric = document.createElement('div')
   metric.className = 'fmap-popup-metric'
-  metric.textContent = `${basin.currentM3s} m³/s · 7d peak ${basin.peak7dM3s} m³/s`
-  wrap.appendChild(metric)
 
   const sub = document.createElement('div')
   sub.className = 'fmap-popup-sub'
-  sub.textContent = `GloFAS (${basin.riskLevel.toUpperCase()} · ${basin.trend})`
+
+  if (basin.waterLevelM != null) {
+    const deltaSign = basin.delta1hM > 0 ? '+' : ''
+    const deltaText =
+      basin.delta1hM != null ? ` · 1h ${deltaSign}${Number(basin.delta1hM).toFixed(2)} m` : ''
+    metric.textContent = `${Number(basin.waterLevelM).toFixed(2)} EL.m${deltaText}`
+
+    const thresholdText =
+      basin.alertLevelM != null
+        ? ` · Alert ${Number(basin.alertLevelM).toFixed(2)} / Alarm ${Number(basin.alarmLevelM ?? basin.alertLevelM).toFixed(2)} / Crit ${Number(basin.criticalLevelM ?? basin.alarmLevelM ?? basin.alertLevelM).toFixed(2)} m`
+        : ''
+    const statusLabel = (basin.status || basin.riskLevel || 'normal').toUpperCase()
+    sub.textContent = `${basin.agency || 'PAGASA'} (${statusLabel} · ${basin.trend}${thresholdText})`
+  } else {
+    metric.textContent = `${basin.currentM3s} m³/s · 7d peak ${basin.peak7dM3s} m³/s`
+    sub.textContent = `GloFAS (${basin.riskLevel.toUpperCase()} · ${basin.trend})`
+  }
+
+  wrap.appendChild(metric)
   wrap.appendChild(sub)
 
   return wrap
@@ -172,27 +188,42 @@ export default function FloodMapPanel({
     }
   }, [])
 
-  // Fetch RainViewer live radar frames when radar overlay is enabled
-  useEffect(() => {
-    if (!isRadarEnabled || radarData) return undefined
-    const controller = new AbortController()
-    let active = true
+  // Fetch & periodically refresh RainViewer live radar frames when radar overlay is enabled
+  const hydrologyVersion = hydrology?.updatedAt || ''
 
-    fetchRainViewerFrames({ signal: controller.signal })
-      .then((data) => {
-        if (!active) return
-        setRadarData(data)
-        setRadarFrameIdx(data.latestPastIdx ?? 0)
-      })
-      .catch(() => {
-        // Ignore silent radar fetch failure so base map remains responsive
-      })
+  useEffect(() => {
+    if (!isRadarEnabled) return undefined
+    let active = true
+    let activeController = null
+
+    const loadRadar = () => {
+      activeController?.abort()
+      const controller = new AbortController()
+      activeController = controller
+
+      fetchRainViewerFrames({ signal: controller.signal })
+        .then((data) => {
+          if (!active) return
+          setRadarData(data)
+          setRadarFrameIdx(data.latestPastIdx ?? 0)
+        })
+        .catch(() => {
+          // Ignore silent radar fetch failure so base map remains responsive
+        })
+    }
+
+    loadRadar()
+    const refreshTimer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
+      loadRadar()
+    }, 300_000)
 
     return () => {
       active = false
-      controller.abort()
+      window.clearInterval(refreshTimer)
+      activeController?.abort()
     }
-  }, [isRadarEnabled, radarData])
+  }, [isRadarEnabled, hydrologyVersion])
 
   // Sync RainViewer tile overlay onto Leaflet map
   useEffect(() => {

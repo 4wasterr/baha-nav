@@ -18,7 +18,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $admin = User::updateOrCreate(
+        User::updateOrCreate(
             ['email' => 'admin@bahanav.ph'],
             [
                 'name' => 'BAHA-NAV Admin',
@@ -41,6 +41,7 @@ class DatabaseSeeder extends Seeder
         );
 
         $now = now();
+        $defaultAdvisory = 'Live telemetry active; no flood accumulation detected.';
 
         $corridors = [
             [
@@ -49,11 +50,6 @@ class DatabaseSeeder extends Seeder
                 'street' => 'España Blvd',
                 'segment' => 'Welcome Rotonda to Lacson Ave',
                 'area' => 'Manila',
-                'water_depth_cm' => 48,
-                'depth_label' => 'Knee Deep',
-                'trend' => 'rising',
-                'advisory' => 'Eastbound inner lane submerged; slow runoff near drainage basin.',
-                'observed_at' => $now->copy()->subMinutes(2),
             ],
             [
                 'slug' => 'taft-un',
@@ -61,11 +57,6 @@ class DatabaseSeeder extends Seeder
                 'street' => 'Taft Ave',
                 'segment' => 'UN Ave to Pedro Gil',
                 'area' => 'Manila',
-                'water_depth_cm' => 28,
-                'depth_label' => 'Half-Tire',
-                'trend' => 'steady',
-                'advisory' => 'Moderate surface water along northbound LRT-1 pillars.',
-                'observed_at' => $now->copy(),
             ],
             [
                 'slug' => 'rpapa-rizal',
@@ -73,11 +64,6 @@ class DatabaseSeeder extends Seeder
                 'street' => 'R. Papa St',
                 'segment' => 'Rizal Ave Extension',
                 'area' => 'Manila',
-                'water_depth_cm' => 72,
-                'depth_label' => 'Waist Deep',
-                'trend' => 'rising',
-                'advisory' => 'Severe basin accumulation; detour via A. Bonifacio elevated ramp.',
-                'observed_at' => $now->copy()->subMinute(),
             ],
             [
                 'slug' => 'maysilo-circle',
@@ -85,11 +71,6 @@ class DatabaseSeeder extends Seeder
                 'street' => 'Maysilo Circle',
                 'segment' => 'Boni Ave – City Hall Loop',
                 'area' => 'Mandaluyong',
-                'water_depth_cm' => 54,
-                'depth_label' => 'Knee Deep',
-                'trend' => 'steady',
-                'advisory' => 'Deep perimeter pooling; high-clearance units proceed with caution.',
-                'observed_at' => $now->copy()->subMinutes(3),
             ],
             [
                 'slug' => 'edsa-ortigas',
@@ -97,11 +78,6 @@ class DatabaseSeeder extends Seeder
                 'street' => 'EDSA Underpass',
                 'segment' => 'Ortigas Ave Interchange',
                 'area' => 'Mandaluyong',
-                'water_depth_cm' => 14,
-                'depth_label' => 'Gutter Deep',
-                'trend' => 'subsiding',
-                'advisory' => 'Pumps active; light gutter runoff on southbound approach.',
-                'observed_at' => $now->copy(),
             ],
             [
                 'slug' => 'araneta-quezon',
@@ -109,11 +85,6 @@ class DatabaseSeeder extends Seeder
                 'street' => 'Araneta Ave',
                 'segment' => 'Quezon Ave to E. Rodriguez',
                 'area' => 'Quezon City',
-                'water_depth_cm' => 62,
-                'depth_label' => 'Waist Deep',
-                'trend' => 'rising',
-                'advisory' => 'Creek overflow near Talayan; avoid low-clearance crossings.',
-                'observed_at' => $now->copy()->subMinutes(2),
             ],
             [
                 'slug' => 'aurora-katipunan',
@@ -121,11 +92,6 @@ class DatabaseSeeder extends Seeder
                 'street' => 'Aurora Blvd',
                 'segment' => 'Katipunan Flyover Underpass',
                 'area' => 'Quezon City',
-                'water_depth_cm' => 0,
-                'depth_label' => 'Dry',
-                'trend' => 'steady',
-                'advisory' => 'Clear carriageway; normal traffic flow across all lanes.',
-                'observed_at' => $now->copy(),
             ],
             [
                 'slug' => 'c5-bagong-ilog',
@@ -133,11 +99,6 @@ class DatabaseSeeder extends Seeder
                 'street' => 'C-5 Road',
                 'segment' => 'Bagong Ilog Service Rd',
                 'area' => 'Pasig / Makati',
-                'water_depth_cm' => 34,
-                'depth_label' => 'Half-Tire',
-                'trend' => 'subsiding',
-                'advisory' => 'Receding slowly; center lanes remain clearer than service apron.',
-                'observed_at' => $now->copy()->subMinutes(4),
             ],
             [
                 'slug' => 'buendia-chino',
@@ -145,11 +106,6 @@ class DatabaseSeeder extends Seeder
                 'street' => 'Gil Puyat (Buendia)',
                 'segment' => 'Chino Roces to Washington',
                 'area' => 'Makati',
-                'water_depth_cm' => 18,
-                'depth_label' => 'Gutter Deep',
-                'trend' => 'steady',
-                'advisory' => 'Curbside ponding only; center lanes passable at low speed.',
-                'observed_at' => $now->copy(),
             ],
             [
                 'slug' => 'roxas-vitocruz',
@@ -157,11 +113,6 @@ class DatabaseSeeder extends Seeder
                 'street' => 'Roxas Blvd',
                 'segment' => 'Vito Cruz to Buendia',
                 'area' => 'Pasay',
-                'water_depth_cm' => 10,
-                'depth_label' => 'Gutter Deep',
-                'trend' => 'subsiding',
-                'advisory' => 'Light rainwater sheet; coastal pumps operating normally.',
-                'observed_at' => $now->copy()->subMinutes(5),
             ],
             [
                 'slug' => 'marcos-marikina',
@@ -169,11 +120,6 @@ class DatabaseSeeder extends Seeder
                 'street' => 'Marcos Hwy',
                 'segment' => 'SM Marikina to Santolan',
                 'area' => 'Marikina',
-                'water_depth_cm' => 42,
-                'depth_label' => 'Knee Deep',
-                'trend' => 'rising',
-                'advisory' => 'Water rising near river approach; monitor Marikina Bridge gauge.',
-                'observed_at' => $now->copy()->subMinutes(2),
             ],
             [
                 'slug' => 'taft-edsa',
@@ -181,18 +127,21 @@ class DatabaseSeeder extends Seeder
                 'street' => 'Taft Ave',
                 'segment' => 'EDSA Rotonda Intersection',
                 'area' => 'Pasay',
-                'water_depth_cm' => 0,
-                'depth_label' => 'Dry',
-                'trend' => 'steady',
-                'advisory' => 'Dry pavement; clear primary south corridor terminal.',
-                'observed_at' => $now->copy(),
             ],
         ];
 
         foreach ($corridors as $data) {
             $corridor = FloodCorridor::updateOrCreate(
                 ['slug' => $data['slug']],
-                array_merge($data, ['updated_by' => $indicator->id])
+                array_merge($data, [
+                    'water_depth_cm' => 0,
+                    'depth_label' => 'Dry',
+                    'trend' => 'steady',
+                    'advisory' => $defaultAdvisory,
+                    'observed_at' => $now->copy(),
+                    'is_manual_override' => false,
+                    'updated_by' => $indicator->id,
+                ])
             );
 
             if ($corridor->reports()->count() === 0) {

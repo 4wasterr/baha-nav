@@ -8,7 +8,6 @@ import {
   evaluatePassability,
 } from './streetFloodData'
 import { computeFloodAwareRoute } from './detourRouting'
-import { fetchLiveHydrology } from './liveHydrologyClient'
 import FloodMapPanel from './FloodMapPanel'
 import LiveHydrologyPanel from './LiveHydrologyPanel'
 import EmergencyDispatchPanel from './EmergencyDispatchPanel'
@@ -20,6 +19,20 @@ import {
   translateTrend,
 } from '../../i18n/translations'
 import './StreetFloodPage.css'
+
+const DEFAULT_FLOOD_ROWS = STREET_FLOOD_DATA.map(enrichCorridorWithGeo)
+
+function formatSyncTime(iso) {
+  if (!iso) return ''
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'Asia/Manila',
+  })
+}
 
 const TREND_ICON = {
   rising: 'trendUp',
@@ -54,22 +67,22 @@ export default function StreetFloodPage({
   onOpenSos,
   isRainPaused,
   onToggleRain,
+  floodRows = DEFAULT_FLOOD_ROWS,
+  dataSource = 'connecting',
+  liveHydrology = null,
+  isHydrologyLoading = false,
+  isRefreshing = false,
+  lastSyncedAt = null,
+  onRefresh,
   onBack,
   headingRef,
 }) {
-  const [floodRows, setFloodRows] = useState(() =>
-    STREET_FLOOD_DATA.map(enrichCorridorWithGeo)
-  )
-  const [dataSource, setDataSource] = useState('connecting')
-  const [isRefreshing, setIsRefreshing] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [areaFilter, setAreaFilter] = useState('all')
   const [sortBy, setSortBy] = useState('depth-desc')
   const [viewMode, setViewMode] = useState('split')
   const [routePlan, setRoutePlan] = useState(null)
-  const [liveHydrology, setLiveHydrology] = useState(null)
-  const [isHydrologyLoading, setIsHydrologyLoading] = useState(true)
   const [focusedTarget, setFocusedTarget] = useState(null)
   const [commuterOverride, setCommuterOverride] = useState(null)
   const [mouseOffset, setMouseOffset] = useState({ x: 0, y: 0 })
@@ -83,53 +96,6 @@ export default function StreetFloodPage({
   const areaId = useId()
   const sortId = useId()
   const captionId = useId()
-
-  useEffect(() => {
-    const controller = new AbortController()
-    const baseUrl = import.meta.env.VITE_API_BASE_URL || ''
-
-    fetch(`${baseUrl}/api/flood-levels`, { signal: controller.signal })
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        return res.json()
-      })
-      .then((payload) => {
-        if (Array.isArray(payload?.data) && payload.data.length > 0) {
-          setFloodRows(payload.data.map(enrichCorridorWithGeo))
-          setDataSource('live')
-        } else {
-          setDataSource('fallback')
-        }
-      })
-      .catch((error) => {
-        if (error.name !== 'AbortError') {
-          setDataSource('fallback')
-        }
-      })
-
-    return () => controller.abort()
-  }, [])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    let active = true
-
-    fetchLiveHydrology({ signal: controller.signal })
-      .then((data) => {
-        if (active) setLiveHydrology(data)
-      })
-      .catch(() => {
-        // Keep null/fallback state gracefully
-      })
-      .finally(() => {
-        if (active) setIsHydrologyLoading(false)
-      })
-
-    return () => {
-      active = false
-      controller.abort()
-    }
-  }, [])
 
   useEffect(() => {
     if (!route) return undefined
@@ -157,37 +123,8 @@ export default function StreetFloodPage({
 
   const activeRoutePlan = route ? routePlan : null
 
-  const handleRefresh = async () => {
-    setIsRefreshing(true)
-    setIsHydrologyLoading(true)
-    const baseUrl = import.meta.env.VITE_API_BASE_URL || ''
-    try {
-      const [corridorResult, hydrologyResult] = await Promise.allSettled([
-        fetch(`${baseUrl}/api/flood-levels`).then((res) => {
-          if (!res.ok) throw new Error(`HTTP ${res.status}`)
-          return res.json()
-        }),
-        fetchLiveHydrology({ forceRefresh: true }),
-      ])
-
-      if (
-        corridorResult.status === 'fulfilled' &&
-        Array.isArray(corridorResult.value?.data) &&
-        corridorResult.value.data.length > 0
-      ) {
-        setFloodRows(corridorResult.value.data.map(enrichCorridorWithGeo))
-        setDataSource('live')
-      } else {
-        setDataSource('fallback')
-      }
-
-      if (hydrologyResult.status === 'fulfilled') {
-        setLiveHydrology(hydrologyResult.value)
-      }
-    } finally {
-      setIsRefreshing(false)
-      setIsHydrologyLoading(false)
-    }
+  const handleRefresh = () => {
+    onRefresh?.()
   }
 
   useEffect(() => {
@@ -271,7 +208,7 @@ export default function StreetFloodPage({
       )
     })
 
-    return [...matching].sort((a, b) => {
+    return matching.toSorted((a, b) => {
       if (sortBy === 'depth-desc') return b.waterDepthCm - a.waterDepthCm
       if (sortBy === 'depth-asc') return a.waterDepthCm - b.waterDepthCm
       return a.street.localeCompare(b.street)
@@ -316,6 +253,31 @@ export default function StreetFloodPage({
     Math.round((vehicle.maxSafeCm / MAX_GAUGE_CM) * 100)
   )
 
+  const syncClock = formatSyncTime(
+    liveHydrology?.rainfall?.observedAt ||
+      liveHydrology?.rivers?.observedAt ||
+      lastSyncedAt
+  )
+  const isLiveSource =
+    dataSource === 'pagasa-live' ||
+    dataSource === 'live-api' ||
+    dataSource === 'direct-open-meteo'
+  const sourceBadgeClass = isLiveSource
+    ? 'source-live'
+    : dataSource === 'connecting'
+      ? 'source-connecting'
+      : 'source-fallback'
+  const sourceBadgeText =
+    dataSource === 'pagasa-live'
+      ? t(lang, 'pagasaLiveBadge', { time: syncClock || 'Live' })
+      : dataSource === 'live-api'
+        ? t(lang, 'liveApiBadge', { time: syncClock || 'Live' })
+        : dataSource === 'direct-open-meteo'
+          ? t(lang, 'openMeteoBadge', { time: syncClock || 'Live' })
+          : dataSource === 'connecting'
+            ? t(lang, 'connectingApi')
+            : t(lang, 'offlineSample')
+
   return (
     <div
       className="spatial-landing-root"
@@ -345,7 +307,11 @@ export default function StreetFloodPage({
       </div>
 
       {/* Layer 3: Subtle Atmospheric Rain & Surface Ripple Canvas */}
-      <RainCanvas mouseOffset={effectiveOffset} paused={isRainPaused} />
+      <RainCanvas
+        mouseOffset={effectiveOffset}
+        paused={isRainPaused}
+        intensity={liveHydrology?.rainfall?.alertLevel || 'clear'}
+      />
 
       {/* Layer 4: Minimalist Street Flood Levels Shell */}
       <div className="spatial-ui-shell">
@@ -455,12 +421,8 @@ export default function StreetFloodPage({
                 <span>{t(lang, 'floodStripTitle')}</span>
               </span>
               <div className="telemetry-strip-actions">
-                <span className={`telemetry-source-badge source-${dataSource}`}>
-                  {dataSource === 'live'
-                    ? t(lang, 'liveApi')
-                    : dataSource === 'connecting'
-                      ? t(lang, 'connectingApi')
-                      : t(lang, 'offlineSample')}
+                <span className={`telemetry-source-badge ${sourceBadgeClass}`}>
+                  {sourceBadgeText}
                 </span>
                 <span className="telemetry-node-code">
                   {t(lang, 'corridorsCount', { count: floodRows.length })}
@@ -934,9 +896,16 @@ export default function StreetFloodPage({
                                   </td>
 
                                   <td className="advisory-cell">
-                                    <span className="advisory-updated">
-                                      {row.updatedAt}
-                                    </span>
+                                    <div className="advisory-meta-row">
+                                      <span className="advisory-updated">
+                                        {row.updatedAt}
+                                      </span>
+                                      {row.telemetrySource === 'field-verified' && (
+                                        <span className="field-verified-pill">
+                                          {t(lang, 'fieldVerifiedTag')}
+                                        </span>
+                                      )}
+                                    </div>
                                     <p className="advisory-text">
                                       {row.advisory}
                                     </p>

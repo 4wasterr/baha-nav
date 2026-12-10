@@ -6,6 +6,27 @@ import { VEHICLE_CATEGORIES } from './vehicleData'
 import { t } from '../../i18n/translations'
 import './LandingPage.css'
 
+const RAIN_TIER_KEY = {
+  clear: 'rainAlertClear',
+  light: 'rainAlertLight',
+  yellow: 'rainAlertYellow',
+  orange: 'rainAlertOrange',
+  red: 'rainAlertRed',
+  unknown: 'rainAlertUnknown',
+}
+
+function formatManilaClock(iso) {
+  if (!iso) return ''
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'Asia/Manila',
+  })
+}
+
 export default function LandingPage({
   initialConfirmedVehicle = null,
   route = null,
@@ -19,6 +40,10 @@ export default function LandingPage({
   onToggleVehicleChoices,
   isRainPaused: controlledRainPaused,
   onToggleRain,
+  hydrology = null,
+  dataSource = 'connecting',
+  isTelemetryLoading = false,
+  lastSyncedAt = null,
   onProceed,
   headingRef,
 }) {
@@ -147,6 +172,44 @@ export default function LandingPage({
 
   const effectiveOffset = isMotionDisabled ? { x: 0, y: 0 } : mouseOffset
 
+  const rainfall = hydrology?.rainfall
+  const rainTier = rainfall?.alertLevel || 'clear'
+  const hasLiveRainfall =
+    rainfall?.source === 'live' && rainfall?.maxPrecipitationMm != null
+  const precipText = isTelemetryLoading && !hasLiveRainfall
+    ? t(lang, 'precipitationSyncing')
+    : hasLiveRainfall
+      ? t(lang, 'precipitationReadout', {
+          mm: rainfall.maxPrecipitationMm,
+          tier: t(lang, RAIN_TIER_KEY[rainTier] || 'rainAlertClear'),
+        })
+      : t(lang, 'precipitationUnavailable')
+
+  const syncClock = formatManilaClock(
+    rainfall?.observedAt || hydrology?.rivers?.observedAt || lastSyncedAt
+  )
+  const isPagasaSource =
+    dataSource === 'pagasa-live' ||
+    String(rainfall?.provider || '').includes('PAGASA') ||
+    hydrology?.rivers?.telemetryType === 'water-level'
+  const isTelemetryLive =
+    dataSource === 'pagasa-live' ||
+    dataSource === 'live-api' ||
+    dataSource === 'direct-open-meteo' ||
+    hasLiveRainfall
+  const telemetryStateClass = isTelemetryLoading && !isTelemetryLive
+    ? 'is-syncing'
+    : isTelemetryLive
+      ? 'is-live'
+      : 'is-offline'
+  const telemetryText = isTelemetryLoading && !isTelemetryLive
+    ? t(lang, 'telemetrySyncing')
+    : isTelemetryLive
+      ? t(lang, isPagasaSource ? 'telemetryPagasaLive' : 'telemetryLiveAt', {
+          time: syncClock || 'Live',
+        })
+      : t(lang, 'telemetryOffline')
+
   return (
     <div
       className="spatial-landing-root"
@@ -176,7 +239,11 @@ export default function LandingPage({
       </div>
 
       {/* Layer 3: Subtle Atmospheric Rain & Surface Ripple Canvas */}
-      <RainCanvas mouseOffset={effectiveOffset} paused={isRainPaused} />
+      <RainCanvas
+        mouseOffset={effectiveOffset}
+        paused={isRainPaused}
+        intensity={hasLiveRainfall ? rainTier : 'clear'}
+      />
 
       {/* Layer 4: Minimalist Foreground Technical HUD Shell */}
       <div className="spatial-ui-shell">
@@ -193,13 +260,15 @@ export default function LandingPage({
           </div>
 
           <div className="hud-telemetry-pills">
-            <div className="hud-pill weather-pill">
+            <div
+              className={`hud-pill weather-pill tier-${hasLiveRainfall ? rainTier : 'unknown'}`}
+            >
               <SpatialUiIcon name="rainCloud" className="hud-pill-icon" />
-              <span>{t(lang, 'precipitationHeavy')}</span>
+              <span>{precipText}</span>
             </div>
-            <div className="hud-pill sensor-pill">
+            <div className={`hud-pill sensor-pill ${telemetryStateClass}`}>
               <SpatialUiIcon name="radar" className="hud-pill-icon" />
-              <span>{t(lang, 'telemetryLive')}</span>
+              <span>{telemetryText}</span>
             </div>
 
             {onToggleLang && (
