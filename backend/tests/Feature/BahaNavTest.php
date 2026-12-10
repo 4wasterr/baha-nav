@@ -69,6 +69,7 @@ class BahaNavTest extends TestCase
                 ['obscd' => '11204101', 'obsnm' => 'Airport (PAGASA)', 'timestr' => '2026-12-10 13:40', 'rf' => '0.0', 'rf01h' => '0.0', 'rf03h' => '0.0', 'rf06h' => '0.0', 'rf24h' => '0.0'],
                 ['obscd' => '11202102', 'obsnm' => 'Mandaluyong', 'timestr' => '2026-12-10 13:40', 'rf' => '0.0', 'rf01h' => '0.0', 'rf03h' => '0.0', 'rf06h' => '0.0', 'rf24h' => '0.0'],
                 ['obscd' => '11202101', 'obsnm' => 'Napindan-2', 'timestr' => '2026-12-10 13:40', 'rf' => '0.0', 'rf01h' => '0.0', 'rf03h' => '0.0', 'rf06h' => '0.0', 'rf24h' => '0.0'],
+                ['obscd' => '11303101', 'obsnm' => 'Valenzuela NHS', 'timestr' => '2026-12-10 13:40', 'rf' => '0.0', 'rf01h' => '0.0', 'rf03h' => '0.0', 'rf06h' => '0.0', 'rf24h' => '0.0'],
             ], 200),
             'https://pasig-marikina-tullahanffws.pagasa.dost.gov.ph/water/table_list.do*' => Http::response([
                 ['obscd' => '11104201', 'obsnm' => 'Sto.Nino(2nd)', 'wl' => '12.09(*)', 'wl30m' => '12.09(*)', 'wl1h' => '12.09(*)', 'alertwl' => '15.00', 'alarmwl' => '16.00', 'criticalwl' => '17.00'],
@@ -80,7 +81,7 @@ class BahaNavTest extends TestCase
                 ['obscd' => '11303201', 'obsnm' => 'Ugong', 'wl' => '13.21', 'wl30m' => '13.20', 'wl1h' => '13.21', 'alertwl' => '14.85', 'alarmwl' => '15.70', 'criticalwl' => '16.60'],
             ], 200),
             'https://api.open-meteo.com/v1/forecast*' => Http::response(
-                array_fill(0, 6, $this->makeOpenMeteoEntry(0.0, 10)),
+                array_fill(0, 8, $this->makeOpenMeteoEntry(0.0, 10)),
                 200
             ),
         ]);
@@ -93,8 +94,13 @@ class BahaNavTest extends TestCase
         $response = $this->getJson('/api/flood-levels');
 
         $response->assertOk()
-            ->assertJsonPath('count', 12)
+            ->assertJsonPath('count', 22)
             ->assertJsonPath('telemetryStatus', 'live')
+            ->assertJsonFragment([
+                'nodeCode' => 'CAL-01',
+                'area' => 'Caloocan',
+                'telemetrySource' => 'pagasa-live',
+            ])
             ->assertJsonStructure([
                 'updatedAt',
                 'telemetryStatus',
@@ -241,6 +247,7 @@ class BahaNavTest extends TestCase
                 ['obscd' => '11204101', 'obsnm' => 'Airport (PAGASA)', 'timestr' => '2026-12-10 13:50', 'rf' => '0.0', 'rf01h' => '0.0', 'rf03h' => '0.0', 'rf06h' => '0.0', 'rf24h' => '0.0'],
                 ['obscd' => '11202102', 'obsnm' => 'Mandaluyong', 'timestr' => '2026-12-10 13:50', 'rf' => '0.0', 'rf01h' => '1.5', 'rf03h' => '2.5', 'rf06h' => '3.5', 'rf24h' => '4.0'],
                 ['obscd' => '11202101', 'obsnm' => 'Napindan-2', 'timestr' => '2026-12-10 13:50', 'rf' => '0.0', 'rf01h' => '0.0', 'rf03h' => '0.0', 'rf06h' => '0.0', 'rf24h' => '0.0'],
+                ['obscd' => '11303101', 'obsnm' => 'Valenzuela NHS', 'timestr' => '2026-12-10 13:50', 'rf' => '1.8', 'rf01h' => '11.0', 'rf03h' => '19.0', 'rf06h' => '26.0', 'rf24h' => '31.0'],
             ], 200),
             'https://pasig-marikina-tullahanffws.pagasa.dost.gov.ph/water/table_list.do*' => Http::response([
                 ['obscd' => '11104201', 'obsnm' => 'Sto.Nino(2nd)', 'wl' => '15.40(*)', 'wl30m' => '15.20(*)', 'wl1h' => '15.05(*)', 'alertwl' => '15.00', 'alarmwl' => '16.00', 'criticalwl' => '17.00'],
@@ -253,7 +260,7 @@ class BahaNavTest extends TestCase
                 ['obscd' => '11303201', 'obsnm' => 'Ugong', 'wl' => '13.45', 'wl30m' => '13.40', 'wl1h' => '13.38', 'alertwl' => '14.85', 'alarmwl' => '15.70', 'criticalwl' => '16.60'],
             ], 200),
             'https://api.open-meteo.com/v1/forecast*' => Http::response(
-                array_fill(0, 6, $this->makeOpenMeteoEntry(1.2, 85, [0, 0, 0, 1.0, 2.0, 3.0, 4.0, 3.5, 2.5, 1.5, 1.0, 0.5])),
+                array_fill(0, 8, $this->makeOpenMeteoEntry(1.2, 85, [0, 0, 0, 1.0, 2.0, 3.0, 4.0, 3.5, 2.5, 1.5, 1.0, 0.5])),
                 200
             ),
         ]);
@@ -264,7 +271,7 @@ class BahaNavTest extends TestCase
             ->assertJsonPath('rainfall.provider', 'DOST-PAGASA FFWS + Open-Meteo')
             ->assertJsonPath('rainfall.alertLevel', 'orange') // 3.5 * 6 = 21.0 mm/h >= 15
             ->assertJsonPath('rainfall.maxPrecipitationMm', 21)
-            ->assertJsonCount(6, 'rainfall.stations')
+            ->assertJsonCount(8, 'rainfall.stations')
             ->assertJsonPath('rainfall.stations.0.stationSource', 'pagasa-ffws')
             ->assertJsonPath('rivers.source', 'live')
             ->assertJsonPath('rivers.telemetryType', 'water-level')
@@ -275,18 +282,22 @@ class BahaNavTest extends TestCase
             ->assertJsonPath('rivers.basins.0.status', 'alert')
             ->assertJsonPath('rivers.basins.0.trend', 'rising');
 
-        // Heavy rain + alert river levels should produce realistic non-zero depths in Manila & QC, while Pasay stays 0 cm Dry
+        // Heavy rain + alert river levels should produce realistic non-zero depths in Manila, QC & Caloocan, while Pasay stays 0 cm Dry
         $floodResponse = $this->getJson('/api/flood-levels')
             ->assertOk()
             ->assertJsonPath('telemetryStatus', 'live');
 
         $rows = collect($floodResponse->json('data'));
         $espana = $rows->firstWhere('nodeCode', 'MNL-01');
+        $caloocan = $rows->firstWhere('nodeCode', 'CAL-02');
         $taftEdsa = $rows->firstWhere('nodeCode', 'PSY-02');
 
         $this->assertNotNull($espana);
         $this->assertGreaterThan(20, $espana['waterDepthCm']);
         $this->assertSame('pagasa-live', $espana['telemetrySource']);
+        $this->assertNotNull($caloocan);
+        $this->assertGreaterThan(10, $caloocan['waterDepthCm']);
+        $this->assertStringContainsString('Valenzuela NHS', $caloocan['advisory']);
         $this->assertSame(0, $taftEdsa['waterDepthCm']);
         $this->assertSame('Dry', $taftEdsa['depthLabel']);
     }
@@ -298,6 +309,8 @@ class BahaNavTest extends TestCase
             'https://api.open-meteo.com/v1/forecast*' => Http::response([
                 $this->makeOpenMeteoEntry(0.0, 15), // Manila dry
                 $this->makeOpenMeteoEntry(2.5, 80, [0, 0, 0, 2.0, 3.0, 5.0, 10.0, 4.0, 2.0, 1.0, 0.5, 0.0]), // QC: 2.5 * 4 = 10.0 mm/h (Yellow)
+                $this->makeOpenMeteoEntry(0.0, 10),
+                $this->makeOpenMeteoEntry(0.0, 10),
                 $this->makeOpenMeteoEntry(0.0, 10),
                 $this->makeOpenMeteoEntry(0.0, 10),
                 $this->makeOpenMeteoEntry(0.0, 10),
@@ -346,6 +359,6 @@ class BahaNavTest extends TestCase
         $this->getJson('/api/flood-levels')
             ->assertOk()
             ->assertJsonPath('telemetryStatus', 'database')
-            ->assertJsonPath('count', 12);
+            ->assertJsonPath('count', 22);
     }
 }

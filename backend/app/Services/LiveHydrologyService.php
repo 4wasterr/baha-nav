@@ -72,6 +72,22 @@ class LiveHydrologyService
             'pagasaCode' => '11202101',
             'gaugeName' => 'Napindan-2',
         ],
+        [
+            'id' => 'caloocan-valenzuela',
+            'name' => 'Caloocan / Valenzuela',
+            'lat' => 14.6820,
+            'lng' => 120.9820,
+            'pagasaCode' => '11303101',
+            'gaugeName' => 'Valenzuela NHS',
+        ],
+        [
+            'id' => 'paranaque-taguig',
+            'name' => 'Taguig / Parañaque',
+            'lat' => 14.4890,
+            'lng' => 121.0280,
+            'pagasaCode' => '11204101',
+            'gaugeName' => 'Airport (PAGASA)',
+        ],
     ];
 
     private const WATER_LEVEL_STATIONS = [
@@ -239,6 +255,66 @@ class LiveHydrologyService
             'riverId' => 'pasig-fort-santiago',
             'fallbackRiverId' => 'pasig-river',
             'basinFactor' => 0.6,
+        ],
+        'monumento-edsa' => [
+            'stationId' => 'caloocan-valenzuela',
+            'riverId' => 'tullahan-ugong',
+            'fallbackRiverId' => 'tullahan-river',
+            'basinFactor' => 1.1,
+        ],
+        'samson-caloocan' => [
+            'stationId' => 'caloocan-valenzuela',
+            'riverId' => 'tullahan-ugong',
+            'fallbackRiverId' => 'tullahan-river',
+            'basinFactor' => 1.25,
+        ],
+        'rizal-ave-caloocan' => [
+            'stationId' => 'caloocan-valenzuela',
+            'riverId' => 'tullahan-ugong',
+            'fallbackRiverId' => 'tullahan-river',
+            'basinFactor' => 1.2,
+        ],
+        'quirino-north-caloocan' => [
+            'stationId' => 'caloocan-valenzuela',
+            'riverId' => 'tullahan-ugong',
+            'fallbackRiverId' => 'tullahan-river',
+            'basinFactor' => 0.95,
+        ],
+        'macarthur-valenzuela' => [
+            'stationId' => 'caloocan-valenzuela',
+            'riverId' => 'tullahan-ugong',
+            'fallbackRiverId' => 'tullahan-river',
+            'basinFactor' => 1.35,
+        ],
+        'c4-malabon-navotas' => [
+            'stationId' => 'caloocan-valenzuela',
+            'riverId' => 'tullahan-ugong',
+            'fallbackRiverId' => 'tullahan-river',
+            'basinFactor' => 1.4,
+        ],
+        'ndomingo-sanjuan' => [
+            'stationId' => 'mandaluyong',
+            'riverId' => 'san-juan-river',
+            'fallbackRiverId' => 'pasig-river',
+            'basinFactor' => 1.05,
+        ],
+        'c5-bgc-taguig' => [
+            'stationId' => 'paranaque-taguig',
+            'riverId' => 'pasig-pandacan',
+            'fallbackRiverId' => 'pasig-river',
+            'basinFactor' => 0.85,
+        ],
+        'sucat-paranaque' => [
+            'stationId' => 'paranaque-taguig',
+            'riverId' => 'pasig-fort-santiago',
+            'fallbackRiverId' => 'pasig-river',
+            'basinFactor' => 1.15,
+        ],
+        'alabang-zapote' => [
+            'stationId' => 'paranaque-taguig',
+            'riverId' => 'pasig-fort-santiago',
+            'fallbackRiverId' => 'pasig-river',
+            'basinFactor' => 1.2,
         ],
     ];
 
@@ -910,6 +986,33 @@ class LiveHydrologyService
         $lower = strtolower($area);
 
         return match (true) {
+            str_contains($lower, 'caloocan'),
+            str_contains($lower, 'valenzuela'),
+            str_contains($lower, 'malabon'),
+            str_contains($lower, 'navotas') => [
+                'stationId' => 'caloocan-valenzuela',
+                'riverId' => 'tullahan-ugong',
+                'fallbackRiverId' => 'tullahan-river',
+                'basinFactor' => 1.15,
+            ],
+            str_contains($lower, 'san juan') => [
+                'stationId' => 'mandaluyong',
+                'riverId' => 'san-juan-river',
+                'fallbackRiverId' => 'pasig-river',
+                'basinFactor' => 1.05,
+            ],
+            str_contains($lower, 'taguig'),
+            str_contains($lower, 'paranaque'),
+            str_contains($lower, 'parañaque'),
+            str_contains($lower, 'las pinas'),
+            str_contains($lower, 'las piñas'),
+            str_contains($lower, 'muntinlupa'),
+            str_contains($lower, 'pateros') => [
+                'stationId' => 'paranaque-taguig',
+                'riverId' => 'pasig-pandacan',
+                'fallbackRiverId' => 'pasig-river',
+                'basinFactor' => 1.05,
+            ],
             str_contains($lower, 'quezon') => [
                 'stationId' => 'quezon-city',
                 'riverId' => 'san-juan-river',

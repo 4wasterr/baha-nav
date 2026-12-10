@@ -2,6 +2,261 @@ import { STREET_FLOOD_DATA, evaluatePassability } from './streetFloodData'
 
 const NCR_CENTER = { lat: 14.5995, lng: 121.012 }
 
+export const NCR_CITY_CENTROIDS = [
+  {
+    key: 'north caloocan',
+    lat: 14.7485,
+    lng: 121.0458,
+    area: 'Caloocan',
+    stationId: 'caloocan-valenzuela',
+    riverId: 'tullahan-ugong',
+    fallbackRiverId: 'tullahan-river',
+  },
+  {
+    key: 'monumento',
+    lat: 14.6572,
+    lng: 120.9838,
+    area: 'Caloocan',
+    stationId: 'caloocan-valenzuela',
+    riverId: 'tullahan-ugong',
+    fallbackRiverId: 'tullahan-river',
+  },
+  {
+    key: 'sangandaan',
+    lat: 14.6592,
+    lng: 120.9685,
+    area: 'Caloocan',
+    stationId: 'caloocan-valenzuela',
+    riverId: 'tullahan-ugong',
+    fallbackRiverId: 'tullahan-river',
+  },
+  {
+    key: 'caloocan',
+    lat: 14.6572,
+    lng: 120.9838,
+    area: 'Caloocan',
+    stationId: 'caloocan-valenzuela',
+    riverId: 'tullahan-ugong',
+    fallbackRiverId: 'tullahan-river',
+  },
+  {
+    key: 'valenzuela',
+    lat: 14.6915,
+    lng: 120.9772,
+    area: 'Valenzuela',
+    stationId: 'caloocan-valenzuela',
+    riverId: 'tullahan-ugong',
+    fallbackRiverId: 'tullahan-river',
+  },
+  {
+    key: 'malabon',
+    lat: 14.6625,
+    lng: 120.9567,
+    area: 'Malabon / Navotas',
+    stationId: 'caloocan-valenzuela',
+    riverId: 'tullahan-ugong',
+    fallbackRiverId: 'tullahan-river',
+  },
+  {
+    key: 'navotas',
+    lat: 14.6667,
+    lng: 120.9417,
+    area: 'Malabon / Navotas',
+    stationId: 'caloocan-valenzuela',
+    riverId: 'tullahan-ugong',
+    fallbackRiverId: 'tullahan-river',
+  },
+  {
+    key: 'novaliches',
+    lat: 14.7285,
+    lng: 121.0448,
+    area: 'Quezon City',
+    stationId: 'quezon-city',
+    riverId: 'tullahan-ugong',
+    fallbackRiverId: 'tullahan-river',
+  },
+  {
+    key: 'cubao',
+    lat: 14.6195,
+    lng: 121.0532,
+    area: 'Quezon City',
+    stationId: 'quezon-city',
+    riverId: 'san-juan-river',
+    fallbackRiverId: 'pasig-river',
+  },
+  {
+    key: 'quezon city',
+    lat: 14.6448,
+    lng: 121.0445,
+    area: 'Quezon City',
+    stationId: 'quezon-city',
+    riverId: 'san-juan-river',
+    fallbackRiverId: 'pasig-river',
+  },
+  {
+    key: 'marikina',
+    lat: 14.6347,
+    lng: 121.0942,
+    area: 'Marikina',
+    stationId: 'marikina',
+    riverId: 'marikina-sto-nino',
+    fallbackRiverId: 'marikina-river',
+  },
+  {
+    key: 'san juan',
+    lat: 14.6042,
+    lng: 121.0285,
+    area: 'San Juan',
+    stationId: 'mandaluyong',
+    riverId: 'san-juan-river',
+    fallbackRiverId: 'pasig-river',
+  },
+  {
+    key: 'ortigas',
+    lat: 14.5872,
+    lng: 121.0567,
+    area: 'Mandaluyong',
+    stationId: 'mandaluyong',
+    riverId: 'san-juan-river',
+    fallbackRiverId: 'pasig-river',
+  },
+  {
+    key: 'mandaluyong',
+    lat: 14.5794,
+    lng: 121.0359,
+    area: 'Mandaluyong',
+    stationId: 'mandaluyong',
+    riverId: 'pasig-pandacan',
+    fallbackRiverId: 'pasig-river',
+  },
+  {
+    key: 'pasig',
+    lat: 14.5764,
+    lng: 121.0851,
+    area: 'Pasig / Makati',
+    stationId: 'pasig',
+    riverId: 'pasig-pandacan',
+    fallbackRiverId: 'pasig-river',
+  },
+  {
+    key: 'manila',
+    lat: 14.5995,
+    lng: 120.9842,
+    area: 'Manila',
+    stationId: 'manila',
+    riverId: 'pasig-fort-santiago',
+    fallbackRiverId: 'pasig-river',
+  },
+  {
+    key: 'makati',
+    lat: 14.5547,
+    lng: 121.0244,
+    area: 'Makati',
+    stationId: 'makati-pasay',
+    riverId: 'pasig-pandacan',
+    fallbackRiverId: 'pasig-river',
+  },
+  {
+    key: 'bgc',
+    lat: 14.5504,
+    lng: 121.0492,
+    area: 'Taguig',
+    stationId: 'paranaque-taguig',
+    riverId: 'pasig-pandacan',
+    fallbackRiverId: 'pasig-river',
+  },
+  {
+    key: 'taguig',
+    lat: 14.5243,
+    lng: 121.0692,
+    area: 'Taguig',
+    stationId: 'paranaque-taguig',
+    riverId: 'pasig-pandacan',
+    fallbackRiverId: 'pasig-river',
+  },
+  {
+    key: 'pateros',
+    lat: 14.5446,
+    lng: 121.0686,
+    area: 'Taguig',
+    stationId: 'paranaque-taguig',
+    riverId: 'pasig-pandacan',
+    fallbackRiverId: 'pasig-river',
+  },
+  {
+    key: 'pasay',
+    lat: 14.5378,
+    lng: 121.0014,
+    area: 'Pasay',
+    stationId: 'makati-pasay',
+    riverId: 'pasig-fort-santiago',
+    fallbackRiverId: 'pasig-river',
+  },
+  {
+    key: 'sucat',
+    lat: 14.4628,
+    lng: 121.0245,
+    area: 'Parañaque',
+    stationId: 'paranaque-taguig',
+    riverId: 'pasig-fort-santiago',
+    fallbackRiverId: 'pasig-river',
+  },
+  {
+    key: 'paranaque',
+    lat: 14.4793,
+    lng: 121.0198,
+    area: 'Parañaque',
+    stationId: 'paranaque-taguig',
+    riverId: 'pasig-fort-santiago',
+    fallbackRiverId: 'pasig-river',
+  },
+  {
+    key: 'parañaque',
+    lat: 14.4793,
+    lng: 121.0198,
+    area: 'Parañaque',
+    stationId: 'paranaque-taguig',
+    riverId: 'pasig-fort-santiago',
+    fallbackRiverId: 'pasig-river',
+  },
+  {
+    key: 'las pinas',
+    lat: 14.4445,
+    lng: 120.9939,
+    area: 'Las Piñas / Muntinlupa',
+    stationId: 'paranaque-taguig',
+    riverId: 'pasig-fort-santiago',
+    fallbackRiverId: 'pasig-river',
+  },
+  {
+    key: 'las piñas',
+    lat: 14.4445,
+    lng: 120.9939,
+    area: 'Las Piñas / Muntinlupa',
+    stationId: 'paranaque-taguig',
+    riverId: 'pasig-fort-santiago',
+    fallbackRiverId: 'pasig-river',
+  },
+  {
+    key: 'alabang',
+    lat: 14.4222,
+    lng: 121.0295,
+    area: 'Las Piñas / Muntinlupa',
+    stationId: 'paranaque-taguig',
+    riverId: 'pasig-fort-santiago',
+    fallbackRiverId: 'pasig-river',
+  },
+  {
+    key: 'muntinlupa',
+    lat: 14.4081,
+    lng: 121.0415,
+    area: 'Las Piñas / Muntinlupa',
+    stationId: 'paranaque-taguig',
+    riverId: 'pasig-fort-santiago',
+    fallbackRiverId: 'pasig-river',
+  },
+]
+
 export function haversineKm(a, b) {
   const toRad = (deg) => (deg * Math.PI) / 180
   const R = 6371
@@ -15,16 +270,35 @@ export function haversineKm(a, b) {
   return 2 * R * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h))
 }
 
+export function inferNearestCityMeta(lat, lng) {
+  let best = NCR_CITY_CENTROIDS[15] // Manila fallback
+  let bestDist = Infinity
+  for (const item of NCR_CITY_CENTROIDS) {
+    const d = haversineKm({ lat, lng }, item)
+    if (d < bestDist) {
+      bestDist = d
+      best = item
+    }
+  }
+  return {
+    area: best.area,
+    stationId: best.stationId,
+    riverId: best.riverId,
+    fallbackRiverId: best.fallbackRiverId,
+  }
+}
+
 export async function searchPlacesMetroManila(query, signal) {
   const clean = query.trim()
   if (clean.length < 2) return []
 
-  // Local instant matches first
+  const lower = clean.toLowerCase()
+
   const localMatches = STREET_FLOOD_DATA.filter(
     (c) =>
-      c.street.toLowerCase().includes(clean.toLowerCase()) ||
-      c.area.toLowerCase().includes(clean.toLowerCase()) ||
-      c.segment.toLowerCase().includes(clean.toLowerCase())
+      c.street.toLowerCase().includes(lower) ||
+      c.area.toLowerCase().includes(lower) ||
+      c.segment.toLowerCase().includes(lower)
   ).map((c) => ({
     label: `${c.street}, ${c.area}`,
     lat: c.lat,
@@ -115,6 +389,15 @@ export function findNearestCorridor(lat, lng, corridors) {
   return best
 }
 
+function findMatchingCentroid(text) {
+  const lower = (text || '').toLowerCase()
+  if (!lower) return null
+  const sorted = NCR_CITY_CENTROIDS.toSorted(
+    (a, b) => b.key.length - a.key.length
+  )
+  return sorted.find((c) => lower.includes(c.key)) || null
+}
+
 function hasLocalCoordMatch(label, explicitCoords, floodRows) {
   if (
     explicitCoords &&
@@ -139,12 +422,7 @@ function hasLocalCoordMatch(label, explicitCoords, floodRows) {
     return true
   }
 
-  return floodRows.some((r) =>
-    r.area
-      .toLowerCase()
-      .split('/')
-      .some((part) => text.includes(part.trim()))
-  )
+  return Boolean(findMatchingCentroid(text))
 }
 
 export function resolveEndpointCoords(label, explicitCoords, floodRows) {
@@ -162,11 +440,15 @@ export function resolveEndpointCoords(label, explicitCoords, floodRows) {
     return { lat: parseFloat(gpsMatch[1]), lng: parseFloat(gpsMatch[2]) }
   }
 
-  const byStreet = floodRows.find((r) =>
-    text.includes(r.street.toLowerCase().replace('ñ', 'n')) ||
-    text.includes(r.street.toLowerCase())
+  const byStreet = floodRows.find(
+    (r) =>
+      text.includes(r.street.toLowerCase().replace('ñ', 'n')) ||
+      text.includes(r.street.toLowerCase())
   )
   if (byStreet) return { lat: byStreet.lat, lng: byStreet.lng }
+
+  const centroid = findMatchingCentroid(text)
+  if (centroid) return { lat: centroid.lat, lng: centroid.lng }
 
   const byArea = floodRows.find((r) =>
     r.area
@@ -185,12 +467,19 @@ function pointToSegmentDistKm(p, a, b) {
   if (dx === 0 && dy === 0) return haversineKm(p, a)
   const t = Math.max(
     0,
-    Math.min(1, ((p.lat - a.lat) * dx + (p.lng - a.lng) * dy) / (dx * dx + dy * dy))
+    Math.min(
+      1,
+      ((p.lat - a.lat) * dx + (p.lng - a.lng) * dy) / (dx * dx + dy * dy)
+    )
   )
   return haversineKm(p, { lat: a.lat + t * dx, lng: a.lng + t * dy })
 }
 
-function minDistToPolylineKm(point, polyline) {
+export function minDistToPolylineKm(point, polyline) {
+  if (!Array.isArray(polyline) || polyline.length === 0) return Infinity
+  if (polyline.length === 1) {
+    return haversineKm(point, { lat: polyline[0][0], lng: polyline[0][1] })
+  }
   let min = Infinity
   for (let i = 0; i < polyline.length - 1; i++) {
     const d = pointToSegmentDistKm(
@@ -201,6 +490,117 @@ function minDistToPolylineKm(point, polyline) {
     if (d < min) min = d
   }
   return min
+}
+
+function formatSegmentDist(meters) {
+  if (meters >= 1000) {
+    return `${(meters / 1000).toFixed(1)} km`
+  }
+  return `${Math.max(50, Math.round(meters / 10) * 10)} m`
+}
+
+function extractRouteRoadsFromSteps(steps, floodRows) {
+  if (!Array.isArray(steps) || steps.length === 0) {
+    return { routeRoads: [], matchedCorridorOrders: new Map() }
+  }
+
+  // Merge consecutive steps sharing the same street name
+  const mergedSteps = []
+  for (const step of steps) {
+    const rawName = String(step?.name || '').trim()
+    if (!rawName) continue
+
+    const coords = Array.isArray(step?.geometry?.coordinates)
+      ? step.geometry.coordinates.map(([lng, lat]) => [lat, lng])
+      : []
+    const fallbackLoc = Array.isArray(step?.maneuver?.location)
+      ? [step.maneuver.location[1], step.maneuver.location[0]]
+      : null
+    const path = coords.length > 0 ? coords : fallbackLoc ? [fallbackLoc] : []
+    if (path.length === 0) continue
+
+    const prev = mergedSteps.at(-1)
+    if (prev && prev.name.toLowerCase() === rawName.toLowerCase()) {
+      prev.distance += Number(step.distance ?? 0)
+      prev.path.push(...path)
+    } else {
+      mergedSteps.push({
+        name: rawName,
+        distance: Number(step.distance ?? 0),
+        path,
+      })
+    }
+  }
+
+  // Deduplicate by normalized street name, preferring longer segments
+  const significant = mergedSteps.filter((s) => s.distance >= 80)
+  const candidatePool = significant.length >= 2 ? significant : mergedSteps
+
+  const seenNames = new Set()
+  const uniqueOrdered = []
+  for (const item of candidatePool) {
+    const norm = item.name.toLowerCase().replace(/\s+/g, ' ').trim()
+    if (seenNames.has(norm)) continue
+    seenNames.add(norm)
+    uniqueOrdered.push(item)
+  }
+
+  const matchedCorridorOrders = new Map()
+  const routeRoads = []
+
+  uniqueOrdered.forEach((step, idx) => {
+    const midPt = step.path[Math.floor(step.path.length / 2)] || step.path[0]
+    const lat = midPt[0]
+    const lng = midPt[1]
+    const stepLower = step.name.toLowerCase()
+
+    const matchingCorridor = floodRows.find((c) => {
+      const cLower = c.street.toLowerCase()
+      const nameMatch =
+        cLower.includes(stepLower) || stepLower.includes(cLower)
+      const distKm = haversineKm({ lat, lng }, { lat: c.lat, lng: c.lng })
+      return (nameMatch && distKm <= 3.0) || distKm <= 0.45
+    })
+
+    if (matchingCorridor) {
+      if (!matchedCorridorOrders.has(matchingCorridor.id)) {
+        matchedCorridorOrders.set(matchingCorridor.id, idx)
+      }
+      return
+    }
+
+    if (routeRoads.length >= 8) return
+
+    const meta = inferNearestCityMeta(lat, lng)
+    const slug = step.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+
+    routeRoads.push({
+      id: `route-road-${idx}-${slug || 'seg'}`,
+      nodeCode: `RTE-${String(routeRoads.length + 1).padStart(2, '0')}`,
+      street: step.name,
+      segment: `On your route · ${formatSegmentDist(step.distance)}`,
+      area: meta.area,
+      stationId: meta.stationId,
+      riverId: meta.riverId,
+      fallbackRiverId: meta.fallbackRiverId,
+      basinFactor: 1.0,
+      lat,
+      lng,
+      path: step.path.length > 1 ? step.path : [midPt, midPt],
+      waterDepthCm: 0,
+      depthLabel: 'Dry',
+      trend: 'steady',
+      updatedAt: 'Live',
+      advisory: 'Live telemetry monitoring along your active route.',
+      isRouteRoad: true,
+      routeOrder: idx,
+    })
+  })
+
+  return { routeRoads, matchedCorridorOrders }
 }
 
 export async function computeFloodAwareRoute({
@@ -255,13 +655,15 @@ export async function computeFloodAwareRoute({
   ]
   let directKm = Math.max(1.2, haversineKm(originPt, destPt) * 1.28)
   let baseMins = Math.max(6, Math.round((directKm / 22) * 60))
+  let routeRoads = []
+  let corridorOrderMap = new Map()
 
   try {
     const osrmSignal = signal
-      ? AbortSignal.any([signal, AbortSignal.timeout(3800)])
-      : AbortSignal.timeout(3800)
+      ? AbortSignal.any([signal, AbortSignal.timeout(4500)])
+      : AbortSignal.timeout(4500)
 
-    const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${originPt.lng},${originPt.lat};${destPt.lng},${destPt.lat}?overview=full&geometries=geojson`
+    const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${originPt.lng},${originPt.lat};${destPt.lng},${destPt.lat}?overview=full&geometries=geojson&steps=true`
     const res = await fetch(osrmUrl, { signal: osrmSignal })
 
     if (res.ok) {
@@ -275,13 +677,19 @@ export async function computeFloodAwareRoute({
         directKm = Math.max(0.5, osrmRoute.distance / 1000)
         baseMins = Math.max(4, Math.round(osrmRoute.duration / 60))
       }
+      const steps = osrmRoute?.legs?.[0]?.steps
+      if (Array.isArray(steps) && steps.length > 0) {
+        const extracted = extractRouteRoadsFromSteps(steps, floodRows)
+        routeRoads = extracted.routeRoads
+        corridorOrderMap = extracted.matchedCorridorOrders
+      }
     }
   } catch {
     // Offline or timeout: keep geometric fallback path
   }
 
-  // Find flooded corridors along or near the route
   const onRouteCorridors = floodRows.filter((c) => {
+    if (corridorOrderMap.has(c.id)) return true
     const dist = minDistToPolylineKm({ lat: c.lat, lng: c.lng }, directPath)
     if (dist <= 1.6) return true
     const text = `${route.origin} ${route.destination}`.toLowerCase()
@@ -296,7 +704,6 @@ export async function computeFloodAwareRoute({
   const blocked = evaluated.filter((c) => c.passability.status === 'impassable')
   const caution = evaluated.filter((c) => c.passability.status === 'caution')
 
-  // Rain & wading slowdown factor
   const rainDelayMins = Math.round(directKm * 1.4) + caution.length * 4
   const directFloodAdjustedMins = baseMins + rainDelayMins
 
@@ -307,7 +714,6 @@ export async function computeFloodAwareRoute({
     const extraKm = bypassMeta?.distanceKm ?? 1.8
     const extraMins = bypassMeta?.extraMinutes ?? 8
 
-    // Build safe bypass polyline routing around blocked node via bypass waypoints
     const bypassPoints = bypassMeta?.path?.length
       ? bypassMeta.path
       : [
@@ -343,6 +749,8 @@ export async function computeFloodAwareRoute({
     blocked,
     caution,
     onRouteIds: new Set(onRouteCorridors.map((c) => c.id)),
+    corridorOrderMap,
+    routeRoads,
     bypass,
     status:
       blocked.length > 0

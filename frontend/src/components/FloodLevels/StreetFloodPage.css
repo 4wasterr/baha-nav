@@ -301,6 +301,22 @@
     border-radius: var(--radius-pill);
     background: var(--surface-ink);
     color: var(--ink-inverted);
+
+    &.is-route-road {
+      background: #1d4ed8;
+      color: #ffffff;
+    }
+  }
+
+  .street-dist-tag {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    padding: 0.06rem 0.4rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-subtle);
   }
 
   .is-on-route-row .street-row-header {

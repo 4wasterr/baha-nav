@@ -41,6 +41,20 @@ const RAINFALL_STATIONS = [
     lat: 14.5572,
     lng: 121.0748,
   },
+  {
+    id: 'caloocan-valenzuela',
+    name: 'Caloocan / Valenzuela',
+    gaugeName: 'Valenzuela NHS',
+    lat: 14.682,
+    lng: 120.982,
+  },
+  {
+    id: 'paranaque-taguig',
+    name: 'Taguig / Parañaque',
+    gaugeName: 'Airport (PAGASA)',
+    lat: 14.489,
+    lng: 121.028,
+  },
 ]
 
 const RIVER_BASINS = [
@@ -427,107 +441,137 @@ export async function fetchLiveFloodLevels({ forceRefresh = false, signal } = {}
   return res.json()
 }
 
-export function estimateCorridorsFromHydrology(baseCorridors, hydrology) {
+export function estimateSingleCorridorFromHydrology(row, hydrology) {
   const rainfall = hydrology?.rainfall
   const rivers = hydrology?.rivers
   const hasRainfall =
-    rainfall?.source === 'live' && Array.isArray(rainfall.stations) && rainfall.stations.length > 0
+    rainfall?.source === 'live' &&
+    Array.isArray(rainfall.stations) &&
+    rainfall.stations.length > 0
   const hasRivers =
-    rivers?.source === 'live' && Array.isArray(rivers.basins) && rivers.basins.length > 0
+    rivers?.source === 'live' &&
+    Array.isArray(rivers.basins) &&
+    rivers.basins.length > 0
 
   if (!hasRainfall && !hasRivers) {
-    return baseCorridors
+    return row
   }
 
   const stations = rainfall?.stations || []
   const basins = rivers?.basins || []
   const telemetryType = rivers?.telemetryType || 'discharge'
+  const isPagasa =
+    String(rainfall?.provider || '').includes('PAGASA') ||
+    telemetryType === 'water-level'
 
-  return baseCorridors.map((row) => {
-    const station =
-      stations.find((s) => s.id === row.stationId) || stations[0] || null
-    const riverTargetId =
-      telemetryType === 'water-level'
-        ? row.riverId
-        : row.fallbackRiverId || row.riverId
-    const river =
-      basins.find((b) => b.id === riverTargetId) ||
-      basins.find((b) => b.id !== 'tullahan-lamesa') ||
-      null
+  const station =
+    stations.find((s) => s.id === row.stationId) || stations[0] || null
+  const riverTargetId =
+    telemetryType === 'water-level'
+      ? row.riverId
+      : row.fallbackRiverId || row.riverId
+  const river =
+    basins.find((b) => b.id === riverTargetId) ||
+    basins.find((b) => b.id !== 'tullahan-lamesa') ||
+    null
 
-    const rateMmH = Number(station?.precipitationMm ?? 0)
-    const past3hMm = Number(station?.observed3hMm ?? 0)
-    const past6hMm = Number(station?.observed6hMm ?? 0)
+  const rateMmH = Number(station?.precipitationMm ?? 0)
+  const past3hMm = Number(station?.observed3hMm ?? 0)
+  const past6hMm = Number(station?.observed6hMm ?? 0)
 
-    let exceedance = 0
-    let riverReadout = ''
-    if (river) {
-      if (telemetryType === 'water-level') {
-        const wl = Number(river.waterLevelM ?? 0)
-        const alert =
-          river.alertLevelM != null ? Number(river.alertLevelM) : null
-        if (alert != null && wl > alert) {
-          exceedance = wl - alert
-        }
-        riverReadout = `${river.name} ${wl.toFixed(2)} m`
-      } else {
-        const currentM3s = Number(river.currentM3s ?? 0)
-        const meta = RIVER_BASINS.find((b) => b.id === river.id)
-        const elevated = meta?.elevatedThreshold ?? 100
-        const high = meta?.highThreshold ?? 200
-        if (currentM3s > elevated) {
-          exceedance = (currentM3s - elevated) / Math.max(1, high - elevated)
-        }
-        riverReadout = `${river.name} ${currentM3s.toFixed(1)} m³/s`
+  let exceedance = 0
+  let riverReadout = ''
+  if (river) {
+    if (telemetryType === 'water-level') {
+      const wl = Number(river.waterLevelM ?? 0)
+      const alert =
+        river.alertLevelM != null ? Number(river.alertLevelM) : null
+      if (alert != null && wl > alert) {
+        exceedance = wl - alert
       }
-    }
-
-    const stationLabel = station?.gaugeName || station?.name || 'Metro Manila'
-    const observedAtIso =
-      station?.observedAt || rainfall?.observedAt || rivers?.observedAt || new Date().toISOString()
-
-    if (rateMmH < 2 && past3hMm < 5 && past6hMm < 10 && exceedance <= 0) {
-      return {
-        ...row,
-        waterDepthCm: 0,
-        depthLabel: 'Dry',
-        trend: 'steady',
-        updatedAt: 'Live',
-        observedAtIso,
-        telemetrySource: 'open-meteo-live',
-        advisory: `Clear pavement; ${stationLabel} ${rateMmH.toFixed(1)} mm/h${riverReadout ? ` · ${riverReadout}` : ''}.`,
+      riverReadout = `${river.name} ${wl.toFixed(2)} m`
+    } else {
+      const currentM3s = Number(river.currentM3s ?? 0)
+      const meta = RIVER_BASINS.find((b) => b.id === river.id)
+      const elevated = meta?.elevatedThreshold ?? 100
+      const high = meta?.highThreshold ?? 200
+      if (currentM3s > elevated) {
+        exceedance = (currentM3s - elevated) / Math.max(1, high - elevated)
       }
+      riverReadout = `${river.name} ${currentM3s.toFixed(1)} m³/s`
     }
+  }
 
-    const rainSignal =
-      Math.max(0, (rateMmH - 2) * 1.15) +
-      Math.max(0, (past3hMm - 5) * 0.45) +
-      Math.max(0, (past6hMm - 12) * 0.18)
-    const riverSignal = exceedance > 0 ? exceedance * 28 + 10 : 0
-    const basinFactor = Number(row.basinFactor ?? 1)
-    const waterDepthCm = Math.min(
-      120,
-      Math.max(0, Math.round((rainSignal + riverSignal) * basinFactor))
-    )
+  const stationLabel = station?.gaugeName || station?.name || 'Metro Manila'
+  const observedAtIso =
+    station?.observedAt ||
+    rainfall?.observedAt ||
+    rivers?.observedAt ||
+    new Date().toISOString()
+  const telemetrySource = isPagasa ? 'pagasa-live' : 'open-meteo-live'
 
-    let trend = 'steady'
-    if (rateMmH >= 15 || river?.trend === 'rising') {
-      trend = 'rising'
-    } else if (rateMmH < 2 && river?.trend === 'subsiding') {
-      trend = 'subsiding'
-    }
-
+  if (rateMmH < 2 && past3hMm < 5 && past6hMm < 10 && exceedance <= 0) {
     return {
       ...row,
-      waterDepthCm,
-      depthLabel: depthLabelForCm(waterDepthCm),
-      trend,
+      waterDepthCm: 0,
+      depthLabel: 'Dry',
+      trend: 'steady',
       updatedAt: 'Live',
       observedAtIso,
-      telemetrySource: 'open-meteo-live',
-      advisory: `Live telemetry: ${stationLabel} ${rateMmH.toFixed(1)} mm/h (3h: ${past3hMm.toFixed(1)} mm)${riverReadout ? ` · ${riverReadout}` : ''}.`,
+      telemetrySource,
+      advisory: `Clear pavement; ${stationLabel} ${rateMmH.toFixed(1)} mm/h${riverReadout ? ` · ${riverReadout}` : ''}.`,
     }
-  })
+  }
+
+  const rainSignal =
+    Math.max(0, (rateMmH - 2) * 1.15) +
+    Math.max(0, (past3hMm - 5) * 0.45) +
+    Math.max(0, (past6hMm - 12) * 0.18)
+  const riverSignal = exceedance > 0 ? exceedance * 28 + 10 : 0
+  const basinFactor = Number(row.basinFactor ?? 1)
+  const waterDepthCm = Math.min(
+    120,
+    Math.max(0, Math.round((rainSignal + riverSignal) * basinFactor))
+  )
+
+  let trend = 'steady'
+  if (rateMmH >= 15 || river?.trend === 'rising') {
+    trend = 'rising'
+  } else if (rateMmH < 2 && river?.trend === 'subsiding') {
+    trend = 'subsiding'
+  }
+
+  return {
+    ...row,
+    waterDepthCm,
+    depthLabel: depthLabelForCm(waterDepthCm),
+    trend,
+    updatedAt: 'Live',
+    observedAtIso,
+    telemetrySource,
+    advisory: `Live telemetry: ${stationLabel} ${rateMmH.toFixed(1)} mm/h (3h: ${past3hMm.toFixed(1)} mm)${riverReadout ? ` · ${riverReadout}` : ''}.`,
+  }
+}
+
+export function estimateCorridorsFromHydrology(baseCorridors, hydrology) {
+  const rainfall = hydrology?.rainfall
+  const rivers = hydrology?.rivers
+  const hasRainfall =
+    rainfall?.source === 'live' &&
+    Array.isArray(rainfall.stations) &&
+    rainfall.stations.length > 0
+  const hasRivers =
+    rivers?.source === 'live' &&
+    Array.isArray(rivers.basins) &&
+    rivers.basins.length > 0
+
+  if (!hasRainfall && !hasRivers) {
+    return baseCorridors
+  }
+
+  return baseCorridors.map((row) =>
+    estimateSingleCorridorFromHydrology(row, hydrology)
+  )
 }
 
 export async function fetchRainViewerFrames({ signal } = {}) {

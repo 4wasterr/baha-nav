@@ -7,7 +7,13 @@ import {
   enrichCorridorWithGeo,
   evaluatePassability,
 } from './streetFloodData'
-import { computeFloodAwareRoute } from './detourRouting'
+import {
+  NCR_CITY_CENTROIDS,
+  computeFloodAwareRoute,
+  haversineKm,
+  minDistToPolylineKm,
+} from './detourRouting'
+import { estimateSingleCorridorFromHydrology } from './liveHydrologyClient'
 import FloodMapPanel from './FloodMapPanel'
 import LiveHydrologyPanel from './LiveHydrologyPanel'
 import EmergencyDispatchPanel from './EmergencyDispatchPanel'
@@ -52,8 +58,27 @@ function matchesRouteEndpoint(row, route) {
   if (!route) return false
   const haystack = `${route.origin} ${route.destination}`.toLowerCase()
   const streetLower = row.street.toLowerCase()
-  const areaLower = row.area.toLowerCase()
-  return haystack.includes(streetLower) || haystack.includes(areaLower)
+  const areaParts = row.area
+    .toLowerCase()
+    .split('/')
+    .map((p) => p.trim())
+    .filter(Boolean)
+  return (
+    haystack.includes(streetLower) ||
+    areaParts.some((part) => haystack.includes(part))
+  )
+}
+
+function extractRouteAreaNames(route) {
+  if (!route) return new Set()
+  const haystack = `${route.origin} ${route.destination}`.toLowerCase()
+  const matchedAreas = new Set()
+  for (const item of NCR_CITY_CENTROIDS) {
+    if (haystack.includes(item.key)) {
+      matchedAreas.add(item.area.toLowerCase())
+    }
+  }
+  return matchedAreas
 }
 
 export default function StreetFloodPage({
@@ -82,7 +107,8 @@ export default function StreetFloodPage({
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [areaFilter, setAreaFilter] = useState('all')
-  const [sortBy, setSortBy] = useState('depth-desc')
+  const [scopeOverride, setScopeOverride] = useState(null)
+  const [sortOverride, setSortOverride] = useState(null)
   const [viewMode, setViewMode] = useState('split')
   const [routePlan, setRoutePlan] = useState(null)
   const [focusedTarget, setFocusedTarget] = useState(null)
@@ -123,13 +149,34 @@ export default function StreetFloodPage({
     onRefresh?.()
   }
 
+  const effectiveScope = route ? (scopeOverride ?? 'nearby') : 'all'
+  const effectiveSort = sortOverride ?? (route ? 'route-nearest' : 'depth-desc')
+
+  const combinedRows = useMemo(() => {
+    const routeRoads = activeRoutePlan?.routeRoads
+    if (!Array.isArray(routeRoads) || routeRoads.length === 0) {
+      return floodRows
+    }
+    const evaluatedRouteRoads = routeRoads.map((road) =>
+      estimateSingleCorridorFromHydrology(road, liveHydrology)
+    )
+    return [...evaluatedRouteRoads, ...floodRows]
+  }, [activeRoutePlan, floodRows, liveHydrology])
+
   const areas = useMemo(() => {
-    const unique = new Set(floodRows.map((item) => item.area))
+    const unique = new Set(combinedRows.map((item) => item.area))
     return Array.from(unique).sort()
-  }, [floodRows])
+  }, [combinedRows])
+
+  const routeAreaNames = useMemo(() => extractRouteAreaNames(route), [route])
 
   const evaluatedRows = useMemo(() => {
-    return floodRows.map((row) => {
+    const originPt = activeRoutePlan?.originPt
+    const destPt = activeRoutePlan?.destPt
+    const directPath = activeRoutePlan?.directPath
+    const corridorOrderMap = activeRoutePlan?.corridorOrderMap
+
+    return combinedRows.map((row) => {
       const rawPass = evaluatePassability(row.waterDepthCm, vehicle.maxSafeCm)
       const localizedPass = translatePassability(
         lang,
@@ -138,29 +185,88 @@ export default function StreetFloodPage({
         vehicle.maxSafeCm
       )
       const onRoute =
-        activeRoutePlan?.onRouteIds?.has(row.id) ||
+        Boolean(row.isRouteRoad) ||
+        Boolean(activeRoutePlan?.onRouteIds?.has(row.id)) ||
         matchesRouteEndpoint(row, route)
+
+      const distFromStartKm = originPt
+        ? haversineKm({ lat: row.lat, lng: row.lng }, originPt)
+        : null
+      const distFromDestKm = destPt
+        ? haversineKm({ lat: row.lat, lng: row.lng }, destPt)
+        : null
+      const distToRouteKm = directPath
+        ? minDistToPolylineKm({ lat: row.lat, lng: row.lng }, directPath)
+        : null
+      const routeOrder = row.isRouteRoad
+        ? row.routeOrder
+        : corridorOrderMap?.has(row.id)
+          ? corridorOrderMap.get(row.id)
+          : null
+
       return {
         ...row,
         passability: localizedPass,
         onRoute,
+        distFromStartKm,
+        distFromDestKm,
+        distToRouteKm,
+        routeOrder,
       }
     })
-  }, [floodRows, vehicle.maxSafeCm, route, lang, activeRoutePlan])
+  }, [combinedRows, vehicle.maxSafeCm, route, lang, activeRoutePlan])
+
+  const scopedRows = useMemo(() => {
+    if (
+      !route ||
+      effectiveScope === 'all' ||
+      areaFilter !== 'all' ||
+      searchQuery.trim() !== ''
+    ) {
+      return evaluatedRows
+    }
+
+    const nearby = evaluatedRows.filter((row) => {
+      if (row.isRouteRoad || row.onRoute) return true
+      if (row.distFromStartKm != null && row.distFromStartKm <= 4.5) return true
+      if (row.distFromDestKm != null && row.distFromDestKm <= 4.5) return true
+      if (row.distToRouteKm != null && row.distToRouteKm <= 3.0) return true
+      if (routeAreaNames.has(row.area.toLowerCase())) return true
+      return false
+    })
+
+    if (nearby.length > 0) {
+      return nearby
+    }
+
+    return evaluatedRows
+      .toSorted((a, b) => {
+        const minA = Math.min(
+          a.distFromStartKm ?? Infinity,
+          a.distFromDestKm ?? Infinity
+        )
+        const minB = Math.min(
+          b.distFromStartKm ?? Infinity,
+          b.distFromDestKm ?? Infinity
+        )
+        return minA - minB
+      })
+      .slice(0, 5)
+  }, [route, effectiveScope, areaFilter, searchQuery, evaluatedRows, routeAreaNames])
 
   const counts = useMemo(() => {
-    return evaluatedRows.reduce(
+    return scopedRows.reduce(
       (acc, row) => {
         acc[row.passability.status] += 1
         return acc
       },
       { passable: 0, caution: 0, impassable: 0 }
     )
-  }, [evaluatedRows])
+  }, [scopedRows])
 
   const filteredRows = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
-    const matching = evaluatedRows.filter((row) => {
+    const matching = scopedRows.filter((row) => {
       if (statusFilter !== 'all' && row.passability.status !== statusFilter) {
         return false
       }
@@ -178,17 +284,35 @@ export default function StreetFloodPage({
     })
 
     return matching.toSorted((a, b) => {
-      if (sortBy === 'depth-desc') return b.waterDepthCm - a.waterDepthCm
-      if (sortBy === 'depth-asc') return a.waterDepthCm - b.waterDepthCm
+      if (effectiveSort === 'route-nearest') {
+        const orderA = a.routeOrder ?? (a.onRoute ? 100 : 1000)
+        const orderB = b.routeOrder ?? (b.onRoute ? 100 : 1000)
+        if (orderA !== orderB) return orderA - orderB
+
+        const distA = Math.min(
+          a.distFromStartKm ?? Infinity,
+          a.distToRouteKm ?? Infinity
+        )
+        const distB = Math.min(
+          b.distFromStartKm ?? Infinity,
+          b.distToRouteKm ?? Infinity
+        )
+        if (Math.abs(distA - distB) > 0.05) return distA - distB
+
+        return b.waterDepthCm - a.waterDepthCm
+      }
+      if (effectiveSort === 'depth-desc') return b.waterDepthCm - a.waterDepthCm
+      if (effectiveSort === 'depth-asc') return a.waterDepthCm - b.waterDepthCm
       return a.street.localeCompare(b.street)
     })
-  }, [evaluatedRows, searchQuery, statusFilter, areaFilter, sortBy])
+  }, [scopedRows, searchQuery, statusFilter, areaFilter, effectiveSort])
 
   const resetFilters = () => {
     setSearchQuery('')
     setStatusFilter('all')
     setAreaFilter('all')
-    setSortBy('depth-desc')
+    setScopeOverride(null)
+    setSortOverride(null)
   }
 
   const handleFocusCoords = (lat, lng, idKey, role) => {
@@ -416,7 +540,7 @@ export default function StreetFloodPage({
                   {sourceBadgeText}
                 </span>
                 <span className="telemetry-node-code">
-                  {t(lang, 'corridorsCount', { count: floodRows.length })}
+                  {t(lang, 'corridorsCount', { count: scopedRows.length })}
                 </span>
                 <button
                   type="button"
@@ -715,6 +839,40 @@ export default function StreetFloodPage({
                   </div>
                 </div>
 
+                {route && (
+                  <div className="toolbar-filter-group">
+                    <span className="toolbar-field-label">
+                      {t(lang, 'scopeLabel')}
+                    </span>
+                    <div
+                      className="status-filter-pills"
+                      role="group"
+                      aria-label={t(lang, 'scopeLabel')}
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={effectiveScope === 'nearby'}
+                        className={`status-filter-btn ${
+                          effectiveScope === 'nearby' ? 'is-selected' : ''
+                        }`}
+                        onClick={() => setScopeOverride('nearby')}
+                      >
+                        {t(lang, 'scopeNearby')}
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={effectiveScope === 'all'}
+                        className={`status-filter-btn ${
+                          effectiveScope === 'all' ? 'is-selected' : ''
+                        }`}
+                        onClick={() => setScopeOverride('all')}
+                      >
+                        {t(lang, 'scopeAllMetro')}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <div className="toolbar-filter-group">
                   <span className="toolbar-field-label">
                     {t(lang, 'passabilityLabel')}
@@ -767,9 +925,14 @@ export default function StreetFloodPage({
                     <select
                       id={sortId}
                       className="toolbar-select"
-                      value={sortBy}
-                      onChange={(e) => setSortBy(e.target.value)}
+                      value={effectiveSort}
+                      onChange={(e) => setSortOverride(e.target.value)}
                     >
+                      {route && (
+                        <option value="route-nearest">
+                          {t(lang, 'sortRouteNearest')}
+                        </option>
+                      )}
                       <option value="depth-desc">
                         {t(lang, 'sortDeepest')}
                       </option>
@@ -873,9 +1036,22 @@ export default function StreetFloodPage({
                                       >
                                         {row.street}
                                       </button>
-                                      {row.onRoute && (
-                                        <span className="on-route-pill">
-                                          {t(lang, 'onRoute')}
+                                      {row.isRouteRoad ? (
+                                        <span className="on-route-pill is-route-road">
+                                          {t(lang, 'routeRoadTag')}
+                                        </span>
+                                      ) : (
+                                        row.onRoute && (
+                                          <span className="on-route-pill">
+                                            {t(lang, 'onRoute')}
+                                          </span>
+                                        )
+                                      )}
+                                      {row.distFromStartKm != null && (
+                                        <span className="street-dist-tag">
+                                          {t(lang, 'kmFromStart', {
+                                            km: row.distFromStartKm.toFixed(1),
+                                          })}
                                         </span>
                                       )}
                                     </div>
@@ -1054,7 +1230,7 @@ export default function StreetFloodPage({
 
       {/* Polite live region for filter count announcements */}
       <div className="visually-hidden" aria-live="polite" aria-atomic="true">
-        Showing {filteredRows.length} of {floodRows.length} monitored streets
+        Showing {filteredRows.length} of {scopedRows.length} monitored streets
         for {vehicle.name}.
       </div>
     </div>
