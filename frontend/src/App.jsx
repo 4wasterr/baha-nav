@@ -55,6 +55,7 @@ function resolveScheme(stored, systemDark) {
 export default function App() {
   const [activeView, setActiveView] = useState('landing')
   const [route, setRoute] = useState(null)
+  const [routeRevision, setRouteRevision] = useState(0)
   const [isRouteDialogOpen, setIsRouteDialogOpen] = useState(true)
   const [isSosOpen, setIsSosOpen] = useState(false)
   const [showVehicleChoices, setShowVehicleChoices] = useState(false)
@@ -214,6 +215,11 @@ export default function App() {
     setIsRouteDialogOpen(false)
   }
 
+  const handleUpdateRouteFromMap = (updatedRoute) => {
+    setRoute(updatedRoute)
+    setRouteRevision((prev) => prev + 1)
+  }
+
   return (
     <>
       {activeView === 'flood-levels' && confirmedVehicle ? (
@@ -227,6 +233,7 @@ export default function App() {
           <StreetFloodPage
             vehicle={confirmedVehicle}
             route={route}
+            onUpdateRoute={handleUpdateRouteFromMap}
             onOpenRouteDialog={() => setIsRouteDialogOpen(true)}
             lang={lang}
             onToggleLang={toggleLang}
@@ -276,9 +283,12 @@ export default function App() {
       )}
 
       <RouteSetupDialog
+        key={routeRevision}
         isOpen={isRouteDialogOpen}
         initialRoute={route}
         lang={lang}
+        resolvedTheme={resolvedTheme}
+        isLiteMode={isLiteMode}
         onConfirmRoute={handleConfirmRoute}
         onClose={() => setIsRouteDialogOpen(false)}
       />

@@ -4,6 +4,7 @@ import 'leaflet/dist/leaflet.css'
 import { evaluatePassability } from './streetFloodData'
 import { METRO_HOSPITALS, evaluateHospitalIngress } from './emergencyData'
 import { fetchRainViewerFrames } from './liveHydrologyClient'
+import { reverseGeocodeCoords } from './detourRouting'
 import { SpatialUiIcon } from '../LandingPage/VehicleIcon'
 import {
   t,
@@ -163,6 +164,7 @@ function FloodMapPanel({
   vehicle,
   route = null,
   routePlan,
+  onUpdateRoute = null,
   hydrology = null,
   resolvedTheme = 'light',
   lang = 'en',
@@ -179,11 +181,14 @@ function FloodMapPanel({
   const originMarkerRef = useRef(null)
   const destMarkerRef = useRef(null)
   const routeBoundsRef = useRef(null)
+  const pickAbortRef = useRef(null)
 
   const [isRadarEnabled, setIsRadarEnabled] = useState(() => !isLiteMode)
   const [radarData, setRadarData] = useState(null)
   const [radarFrameIdx, setRadarFrameIdx] = useState(0)
   const [isRadarPlaying, setIsRadarPlaying] = useState(false)
+  const [pickRole, setPickRole] = useState(null)
+  const [isResolvingPick, setIsResolvingPick] = useState(false)
 
   const isDark = resolvedTheme === 'dark'
 
@@ -213,7 +218,18 @@ function FloodMapPanel({
       attribution: '&copy; OpenStreetMap contributors',
       className: 'fmap-base-tile',
       maxZoom: 19,
+      maxNativeZoom: 19,
+      detectRetina: !isLiteMode,
     }).addTo(map)
+
+    L.control
+      .scale({
+        metric: true,
+        imperial: false,
+        maxWidth: 140,
+        position: 'bottomleft',
+      })
+      .addTo(map)
 
     const routeGroup = L.layerGroup().addTo(map)
     const floodGroup = L.layerGroup().addTo(map)
@@ -464,9 +480,9 @@ function FloodMapPanel({
     if (routePlan.originPt) {
       const startIcon = L.divIcon({
         className: 'fmap-endpoint-pin-wrap',
-        html: `<div class="fmap-endpoint-marker is-start"><span class="fmap-ep-badge">A</span><span class="fmap-ep-tag">START · ${escapeHtml(truncatePinLabel(originName, 18))}</span></div>`,
-        iconSize: [180, 32],
-        iconAnchor: [14, 16],
+        html: `<div class="fmap-endpoint-anchor is-start"><span class="fmap-ep-dot" aria-hidden="true"></span><div class="fmap-endpoint-marker is-start"><span class="fmap-ep-badge">A</span><span class="fmap-ep-tag">START · ${escapeHtml(truncatePinLabel(originName, 18))}</span></div></div>`,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
       })
       const startMarker = L.marker(
         [routePlan.originPt.lat, routePlan.originPt.lng],
@@ -491,9 +507,9 @@ function FloodMapPanel({
     if (routePlan.destPt) {
       const endIcon = L.divIcon({
         className: 'fmap-endpoint-pin-wrap',
-        html: `<div class="fmap-endpoint-marker is-end"><span class="fmap-ep-badge">B</span><span class="fmap-ep-tag">END · ${escapeHtml(truncatePinLabel(destName, 18))}</span></div>`,
-        iconSize: [180, 32],
-        iconAnchor: [14, 16],
+        html: `<div class="fmap-endpoint-anchor is-end"><span class="fmap-ep-dot" aria-hidden="true"></span><div class="fmap-endpoint-marker is-end"><span class="fmap-ep-badge">B</span><span class="fmap-ep-tag">END · ${escapeHtml(truncatePinLabel(destName, 18))}</span></div></div>`,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
       })
       const endMarker = L.marker(
         [routePlan.destPt.lat, routePlan.destPt.lng],
@@ -592,6 +608,83 @@ function FloodMapPanel({
     }
   }, [focusedTarget, isLiteMode])
 
+  const routeRef = useRef(route)
+  const routePlanRef = useRef(routePlan)
+  const onUpdateRouteRef = useRef(onUpdateRoute)
+  useEffect(() => {
+    routeRef.current = route
+    routePlanRef.current = routePlan
+    onUpdateRouteRef.current = onUpdateRoute
+  }, [route, routePlan, onUpdateRoute])
+
+  // Direct manual Pin A / Pin B map-tap handler
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !pickRole) return undefined
+
+    const handleMapClick = async (e) => {
+      const { lat, lng } = e.latlng
+      const currentRole = pickRole
+
+      pickAbortRef.current?.abort()
+      const controller = new AbortController()
+      pickAbortRef.current = controller
+      setIsResolvingPick(true)
+
+      let label = `Location (${lat.toFixed(5)}, ${lng.toFixed(5)})`
+      try {
+        label = await reverseGeocodeCoords(lat, lng, controller.signal)
+      } catch {
+        // Fallback label already initialized
+      }
+      if (controller.signal.aborted) return
+
+      const baseRoute = routeRef.current || {}
+      const plan = routePlanRef.current
+      const fallbackOriginCoords =
+        baseRoute.originCoords || plan?.originPt || null
+      const fallbackDestCoords =
+        baseRoute.destinationCoords || plan?.destPt || null
+
+      const nextRoute =
+        currentRole === 'origin'
+          ? {
+              ...baseRoute,
+              origin: label,
+              originCoords: { lat, lng },
+              destination: baseRoute.destination || plan?.destLabel || '',
+              destinationCoords: fallbackDestCoords,
+            }
+          : {
+              ...baseRoute,
+              origin: baseRoute.origin || plan?.originLabel || '',
+              originCoords: fallbackOriginCoords,
+              destination: label,
+              destinationCoords: { lat, lng },
+            }
+
+      onUpdateRouteRef.current?.(nextRoute)
+      setIsResolvingPick(false)
+      setPickRole(null)
+    }
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        pickAbortRef.current?.abort()
+        setIsResolvingPick(false)
+        setPickRole(null)
+      }
+    }
+
+    map.on('click', handleMapClick)
+    window.addEventListener('keydown', handleKeyDown)
+
+    return () => {
+      map.off('click', handleMapClick)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [pickRole])
+
   const activeFrame = radarData?.frames?.[radarFrameIdx]
   const radarTimeLabel = activeFrame?.time
     ? new Date(activeFrame.time * 1000).toLocaleTimeString([], {
@@ -603,6 +696,12 @@ function FloodMapPanel({
   const safeLimitCm = Math.max(0, vehicle.maxSafeCm - 8)
   const activeOriginLabel = routePlan?.originLabel || route?.origin
   const activeDestLabel = routePlan?.destLabel || route?.destination
+
+  const togglePickRole = (role) => {
+    pickAbortRef.current?.abort()
+    setIsResolvingPick(false)
+    setPickRole((prev) => (prev === role ? null : role))
+  }
 
   return (
     <div className={`flood-map-shell ${isDark ? 'is-dark' : ''}`}>
@@ -642,6 +741,31 @@ function FloodMapPanel({
             </span>
           </button>
 
+          {onUpdateRoute && (
+            <>
+              <button
+                type="button"
+                className={`fmap-quick-edit-btn ${
+                  pickRole === 'origin' ? 'is-active' : ''
+                }`}
+                aria-pressed={pickRole === 'origin'}
+                onClick={() => togglePickRole('origin')}
+              >
+                {t(lang, 'pinStartBtn')}
+              </button>
+              <button
+                type="button"
+                className={`fmap-quick-edit-btn ${
+                  pickRole === 'dest' ? 'is-active' : ''
+                }`}
+                aria-pressed={pickRole === 'dest'}
+                onClick={() => togglePickRole('dest')}
+              >
+                {t(lang, 'pinEndBtn')}
+              </button>
+            </>
+          )}
+
           <button
             type="button"
             className="fmap-quick-fit-btn"
@@ -652,9 +776,36 @@ function FloodMapPanel({
         </div>
       )}
 
+      {pickRole && (
+        <div
+          className={`fmap-pick-banner ${pickRole === 'dest' ? 'is-end' : ''}`}
+          role="status"
+          aria-live="polite"
+        >
+          <span>
+            {isResolvingPick
+              ? t(lang, 'pickerResolving')
+              : pickRole === 'origin'
+                ? t(lang, 'mapPickBannerOrigin')
+                : t(lang, 'mapPickBannerDest')}
+          </span>
+          <button
+            type="button"
+            className="fmap-pick-cancel-btn"
+            onClick={() => {
+              pickAbortRef.current?.abort()
+              setIsResolvingPick(false)
+              setPickRole(null)
+            }}
+          >
+            {t(lang, 'cancelPickBtn')}
+          </button>
+        </div>
+      )}
+
       <div
         ref={containerRef}
-        className="flood-map-canvas"
+        className={`flood-map-canvas ${pickRole ? 'is-picking' : ''}`}
         role="region"
         aria-label="Metro Manila live flood and rainfall radar map"
       />

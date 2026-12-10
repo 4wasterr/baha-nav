@@ -84,6 +84,7 @@ function extractRouteAreaNames(route) {
 export default function StreetFloodPage({
   vehicle,
   route = null,
+  onUpdateRoute,
   onOpenRouteDialog,
   lang = 'en',
   onToggleLang,
@@ -954,6 +955,7 @@ export default function StreetFloodPage({
                       vehicle={vehicle}
                       route={route}
                       routePlan={activeRoutePlan}
+                      onUpdateRoute={onUpdateRoute}
                       hydrology={liveHydrology}
                       resolvedTheme={resolvedTheme}
                       lang={lang}

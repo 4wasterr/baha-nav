@@ -103,12 +103,89 @@
 
   .flood-map-canvas {
     inline-size: 100%;
-    block-size: clamp(20rem, 48dvh, 34rem);
+    aspect-ratio: 1 / 1;
+    min-block-size: 20rem;
+    max-block-size: min(44rem, 72dvh);
     z-index: 1;
+
+    &.is-picking {
+      cursor: crosshair;
+    }
+  }
+
+  .flood-split-layout.mode-map .flood-map-canvas {
+    max-block-size: min(46rem, 78dvh);
+  }
+
+  .fmap-pick-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+    padding: 0.5rem 0.75rem;
+    border-block-end: 1px solid var(--border-active);
+    background: color-mix(in oklab, #1d4ed8 12%, var(--surface-solid));
+    font-family: var(--font-mono);
+    font-size: 0.73rem;
+    font-weight: 600;
+    color: var(--ink-primary);
+
+    &.is-end {
+      background: color-mix(in oklab, #c81e1e 12%, var(--surface-solid));
+    }
+  }
+
+  .fmap-pick-cancel-btn {
+    min-block-size: 2rem;
+    padding: 0.2rem 0.65rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hover);
+    background: var(--surface-solid);
+    color: var(--ink-primary);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--ink-primary);
+      outline-offset: 2px;
+    }
+  }
+
+  .fmap-quick-edit-btn {
+    min-block-size: 2.25rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: var(--radius-xs);
+    border: 1px dashed var(--border-hover);
+    background: var(--surface-solid);
+    color: var(--ink-secondary);
+    font-family: var(--font-mono);
+    font-size: 0.69rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--ink-primary);
+      border-style: solid;
+    }
+
+    &.is-active {
+      border-style: solid;
+      border-color: var(--border-active);
+      background: var(--surface-ink);
+      color: var(--ink-inverted);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--ink-primary);
+      outline-offset: 2px;
+    }
   }
 
   .fmap-base-tile {
-    filter: grayscale(0.42) brightness(1.03) contrast(0.96);
+    filter: contrast(1.03);
   }
 
   .flood-map-shell.is-dark .fmap-base-tile {
@@ -306,13 +383,15 @@
   @media (pointer: coarse) {
     .radar-ctrl-btn,
     .fmap-quick-pin-btn,
+    .fmap-quick-edit-btn,
+    .fmap-pick-cancel-btn,
     .fmap-quick-fit-btn {
       min-block-size: 2.75rem;
       padding-inline: 0.75rem;
     }
   }
 
-  /* Map Endpoint Pins (A = Start, B = Destination) */
+  /* Map Endpoint Pins (A = Start, B = Destination) with precision [0, 0] anchors */
   .fmap-endpoint-pin-wrap,
   .fmap-bypass-tag-wrap,
   .fmap-hospital-pin-wrap {
@@ -320,7 +399,34 @@
     border: none;
   }
 
+  .fmap-endpoint-anchor {
+    position: relative;
+    inline-size: 0;
+    block-size: 0;
+  }
+
+  .fmap-ep-dot {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: 0;
+    transform: translate(-50%, -50%);
+    inline-size: 11px;
+    block-size: 11px;
+    border-radius: 50%;
+    border: 2.5px solid #ffffff;
+    box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.45);
+    background: #1d4ed8;
+  }
+
+  .fmap-endpoint-anchor.is-end .fmap-ep-dot {
+    background: #c81e1e;
+  }
+
   .fmap-endpoint-marker {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-end: 9px;
+    transform: translateX(-50%);
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
@@ -335,8 +441,23 @@
     font-size: 0.7rem;
     font-weight: 700;
 
+    &::after {
+      content: '';
+      position: absolute;
+      inset-inline-start: 50%;
+      inset-block-start: 100%;
+      transform: translateX(-50%);
+      border-width: 5px 5px 0 5px;
+      border-style: solid;
+      border-color: #1d4ed8 transparent transparent transparent;
+    }
+
     &.is-end {
       border-color: #c81e1e;
+
+      &::after {
+        border-color: #c81e1e transparent transparent transparent;
+      }
     }
   }
 

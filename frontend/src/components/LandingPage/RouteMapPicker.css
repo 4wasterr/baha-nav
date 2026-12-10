@@ -1,0 +1,184 @@
+/* ==========================================================================
+   BAHA-NAV — INTERACTIVE 1:1 ROUTE MAP PICKER (LEAFLET)
+   ========================================================================== */
+
+@layer components {
+  .rmp-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+  }
+
+  .rmp-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+  }
+
+  .rmp-toolbar-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-inline-size: 0;
+  }
+
+  .rmp-title {
+    font-size: 0.96rem;
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+
+  .rmp-sub {
+    font-size: 0.78rem;
+    color: var(--ink-secondary);
+  }
+
+  .rmp-map-canvas {
+    inline-size: 100%;
+    aspect-ratio: 1 / 1;
+    min-block-size: 18rem;
+    max-block-size: min(30rem, 52dvh);
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hover);
+    cursor: crosshair;
+    z-index: 1;
+  }
+
+  .rmp-shell.is-dark .rmp-base-tile {
+    filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.95) saturate(0.6);
+  }
+
+  /* Precision [0, 0] Pin Anchor */
+  .rmp-pin-wrap {
+    background: transparent;
+    border: none;
+  }
+
+  .rmp-pin-anchor {
+    position: relative;
+    inline-size: 0;
+    block-size: 0;
+
+    &.is-ref {
+      opacity: 0.72;
+    }
+  }
+
+  .rmp-pin-dot {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: 0;
+    transform: translate(-50%, -50%);
+    inline-size: 12px;
+    block-size: 12px;
+    border-radius: 50%;
+    border: 2.5px solid #ffffff;
+    box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.45);
+    background: #1d4ed8;
+  }
+
+  .rmp-pin-anchor.is-end .rmp-pin-dot {
+    background: #c81e1e;
+  }
+
+  .rmp-pin-tag {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-end: 10px;
+    transform: translateX(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 1.65rem;
+    block-size: 1.65rem;
+    border-radius: 50%;
+    background: #1d4ed8;
+    color: #ffffff;
+    border: 2px solid #ffffff;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 800;
+    box-shadow: 0 4px 10px rgb(0 0 0 / 0.3);
+  }
+
+  .rmp-pin-anchor.is-end .rmp-pin-tag {
+    background: #c81e1e;
+  }
+
+  .rmp-readout {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.65rem 0.8rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-subtle);
+  }
+
+  .rmp-readout-row {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+  }
+
+  .rmp-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    border-radius: 50%;
+    color: #ffffff;
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    font-weight: 700;
+    flex-shrink: 0;
+
+    &.is-start {
+      background: #1d4ed8;
+    }
+
+    &.is-end {
+      background: #c81e1e;
+    }
+  }
+
+  .rmp-readout-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-inline-size: 0;
+  }
+
+  .rmp-address {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--ink-primary);
+    overflow-wrap: anywhere;
+  }
+
+  .rmp-coords {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--ink-secondary);
+  }
+
+  .rmp-note {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--ink-secondary);
+  }
+
+  @media (forced-colors: active) {
+    .rmp-map-canvas,
+    .rmp-readout,
+    .rmp-pin-tag {
+      border: 1px solid CanvasText;
+      background: Canvas;
+      color: CanvasText;
+    }
+  }
+}

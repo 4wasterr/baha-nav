@@ -288,6 +288,50 @@ export function inferNearestCityMeta(lat, lng) {
   }
 }
 
+function formatNominatimLabel(address, displayName) {
+  if (address && typeof address === 'object') {
+    const streetLine = [
+      address.house_number,
+      address.road || address.pedestrian || address.footway || address.path,
+    ]
+      .filter(Boolean)
+      .join(' ')
+    const primary =
+      streetLine ||
+      address.amenity ||
+      address.building ||
+      address.shop ||
+      address.neighbourhood ||
+      ''
+    const locality =
+      address.quarter ||
+      address.suburb ||
+      address.village ||
+      address.neighbourhood ||
+      ''
+    const city =
+      address.city || address.town || address.municipality || address.state || ''
+
+    const parts = Array.from(
+      new Set([primary, locality, city].map((v) => String(v || '').trim()).filter(Boolean))
+    )
+    if (parts.length > 0) {
+      return parts.join(', ')
+    }
+  }
+
+  if (displayName) {
+    return String(displayName)
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 3)
+      .join(', ')
+  }
+
+  return ''
+}
+
 export async function searchPlacesMetroManila(query, signal) {
   const clean = query.trim()
   if (clean.length < 2) return []
@@ -306,60 +350,128 @@ export async function searchPlacesMetroManila(query, signal) {
     source: 'corridor',
   }))
 
-  try {
-    const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(
-      clean
-    )}&bbox=120.85,14.35,121.20,14.80&limit=5`
-    const res = await fetch(url, { signal })
-    if (!res.ok) return localMatches.slice(0, 5)
-    const json = await res.json()
-    const features = Array.isArray(json?.features) ? json.features : []
-    const photonPlaces = features
-      .map((f) => {
-        const coords = f?.geometry?.coordinates
-        const props = f?.properties || {}
-        if (!Array.isArray(coords) || coords.length < 2) return null
-        const parts = [
-          props.name,
-          props.street,
-          props.district || props.city || props.state,
-        ].filter(Boolean)
-        const label = Array.from(new Set(parts)).join(', ')
-        if (!label) return null
-        return {
-          label,
-          lat: coords[1],
-          lng: coords[0],
-          source: 'photon',
-        }
-      })
-      .filter(Boolean)
+  let onlinePlaces = []
 
-    const merged = [...localMatches, ...photonPlaces]
-    const seen = new Set()
-    return merged
-      .filter((item) => {
-        const key = item.label.toLowerCase()
-        if (seen.has(key)) return false
-        seen.add(key)
-        return true
-      })
-      .slice(0, 6)
+  // Primary: OpenStreetMap Nominatim bounded to Metro Manila
+  try {
+    const nominatimSignal = signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(4500)])
+      : AbortSignal.timeout(4500)
+    const nominatimUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(
+      clean
+    )}&countrycodes=ph&viewbox=120.85,14.85,121.25,14.30&bounded=1&addressdetails=1&limit=6&accept-language=en`
+    const res = await fetch(nominatimUrl, { signal: nominatimSignal })
+    if (res.ok) {
+      const items = await res.json()
+      if (Array.isArray(items)) {
+        onlinePlaces = items
+          .map((item) => {
+            const lat = parseFloat(item?.lat)
+            const lng = parseFloat(item?.lon)
+            if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null
+            const label = formatNominatimLabel(item.address, item.display_name)
+            if (!label) return null
+            return { label, lat, lng, source: 'osm' }
+          })
+          .filter(Boolean)
+      }
+    }
   } catch {
-    return localMatches.slice(0, 5)
+    if (signal?.aborted) return []
   }
+
+  // Fallback: Photon if Nominatim fails or returns zero results
+  if (onlinePlaces.length === 0) {
+    try {
+      const photonSignal = signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(4000)])
+        : AbortSignal.timeout(4000)
+      const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(
+        clean
+      )}&bbox=120.85,14.35,121.20,14.80&limit=6`
+      const res = await fetch(url, { signal: photonSignal })
+      if (res.ok) {
+        const json = await res.json()
+        const features = Array.isArray(json?.features) ? json.features : []
+        onlinePlaces = features
+          .map((f) => {
+            const coords = f?.geometry?.coordinates
+            const props = f?.properties || {}
+            if (!Array.isArray(coords) || coords.length < 2) return null
+            const parts = [
+              props.name,
+              props.street,
+              props.district || props.city || props.state,
+            ].filter(Boolean)
+            const label = Array.from(new Set(parts)).join(', ')
+            if (!label) return null
+            return {
+              label,
+              lat: coords[1],
+              lng: coords[0],
+              source: 'photon',
+            }
+          })
+          .filter(Boolean)
+      }
+    } catch {
+      if (signal?.aborted) return []
+    }
+  }
+
+  // Prefer live street/barangay results; merge local corridors only as secondary fill
+  const merged =
+    onlinePlaces.length >= 2
+      ? onlinePlaces
+      : [...onlinePlaces, ...localMatches]
+
+  const seen = new Set()
+  return merged
+    .filter((item) => {
+      const key = item.label.toLowerCase()
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .slice(0, 6)
 }
 
-export async function reverseGeocodeCoords(lat, lng) {
+export async function reverseGeocodeCoords(lat, lng, signal) {
   const nearest = findNearestCorridor(lat, lng, STREET_FLOOD_DATA)
-  const fallbackLabel = nearest
-    ? `Near ${nearest.street}, ${nearest.area}`
-    : `GPS (${lat.toFixed(4)}, ${lng.toFixed(4)})`
+  const nearestDist = nearest
+    ? haversineKm({ lat, lng }, { lat: nearest.lat, lng: nearest.lng })
+    : Infinity
+  const fallbackLabel =
+    nearest && nearestDist <= 1.5
+      ? `Near ${nearest.street}, ${nearest.area}`
+      : `Location (${lat.toFixed(5)}, ${lng.toFixed(5)})`
 
+  // Primary: OpenStreetMap Nominatim reverse (zoom=18 for street/barangay precision)
   try {
+    const nominatimSignal = signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(4000)])
+      : AbortSignal.timeout(4000)
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=en`,
+      { signal: nominatimSignal }
+    )
+    if (res.ok) {
+      const json = await res.json()
+      const label = formatNominatimLabel(json?.address, json?.display_name)
+      if (label) return label
+    }
+  } catch {
+    if (signal?.aborted) return fallbackLabel
+  }
+
+  // Fallback 1: Photon reverse
+  try {
+    const photonSignal = signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(3500)])
+      : AbortSignal.timeout(3500)
     const res = await fetch(
       `https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}`,
-      { signal: AbortSignal.timeout(3500) }
+      { signal: photonSignal }
     )
     if (!res.ok) return fallbackLabel
     const json = await res.json()
@@ -717,23 +829,56 @@ export async function computeFloodAwareRoute({
     const bypassPoints = bypassMeta?.path?.length
       ? bypassMeta.path
       : [
-          [originPt.lat, originPt.lng],
           [primaryBlocked.lat + 0.008, primaryBlocked.lng + 0.008],
-          [destPt.lat, destPt.lng],
         ]
 
+    const viaPoint =
+      bypassPoints[Math.floor(bypassPoints.length / 2)] || bypassPoints[0]
+
+    let bypassPath = [
+      [originPt.lat, originPt.lng],
+      ...bypassPoints,
+      [destPt.lat, destPt.lng],
+    ]
+    let bypassKm = Number((directKm + extraKm).toFixed(1))
+    let bypassEta = baseMins + Math.round(directKm * 0.9) + extraMins
+
+    if (Array.isArray(viaPoint) && viaPoint.length >= 2) {
+      try {
+        const bypassSignal = signal
+          ? AbortSignal.any([signal, AbortSignal.timeout(4000)])
+          : AbortSignal.timeout(4000)
+        const bypassUrl = `https://router.project-osrm.org/route/v1/driving/${originPt.lng},${originPt.lat};${viaPoint[1]},${viaPoint[0]};${destPt.lng},${destPt.lat}?overview=full&geometries=geojson`
+        const bypassRes = await fetch(bypassUrl, { signal: bypassSignal })
+        if (bypassRes.ok) {
+          const bypassJson = await bypassRes.json()
+          const osrmBypass = bypassJson?.routes?.[0]
+          if (osrmBypass?.geometry?.coordinates?.length > 1) {
+            bypassPath = osrmBypass.geometry.coordinates.map(([lng, lat]) => [
+              lat,
+              lng,
+            ])
+            const km = Math.max(0.5, osrmBypass.distance / 1000)
+            bypassKm = Number(km.toFixed(1))
+            bypassEta = Math.max(
+              5,
+              Math.round(osrmBypass.duration / 60) + Math.round(km * 0.9)
+            )
+          }
+        }
+      } catch {
+        // Fallback to geometric bypass waypoints when OSRM is unreachable
+      }
+    }
+
     bypass = {
-      path: [
-        [originPt.lat, originPt.lng],
-        ...bypassPoints,
-        [destPt.lat, destPt.lng],
-      ],
+      path: bypassPath,
       name: bypassMeta?.name || 'Elevated Dry Detour Corridor',
       note:
         bypassMeta?.note ||
         `Avoid ${primaryBlocked.street} via elevated dry parallel street.`,
-      totalKm: Number((directKm + extraKm).toFixed(1)),
-      etaMins: baseMins + Math.round(directKm * 0.9) + extraMins,
+      totalKm: bypassKm,
+      etaMins: bypassEta,
       avoidedStreets: blocked.map((b) => b.street),
     }
   }

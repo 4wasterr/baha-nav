@@ -5,10 +5,22 @@
 @layer components {
   .route-setup-dialog {
     inline-size: min(36rem, calc(100dvw - 2rem));
+
+    &.is-picking {
+      inline-size: min(42rem, calc(100dvw - 2rem));
+    }
   }
 
   .route-modal-window {
     padding: 1.75rem;
+  }
+
+  .route-picker-loading {
+    padding: 2rem 1rem;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--ink-secondary);
   }
 
   /* 2-Step Progress Tracker */
@@ -86,6 +98,13 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .route-label-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
     flex-wrap: wrap;
   }
 
@@ -226,6 +245,11 @@
     font-family: var(--font-mono);
     font-size: 0.72rem;
     color: var(--ink-secondary);
+
+    &.is-coarse {
+      color: var(--signal-caution);
+      font-weight: 600;
+    }
   }
 
   .route-error-msg {
@@ -329,6 +353,12 @@
     font-weight: 600;
     color: var(--ink-primary);
     overflow-wrap: anywhere;
+  }
+
+  .stop-coords {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--ink-secondary);
   }
 
   .route-confirm-question {
