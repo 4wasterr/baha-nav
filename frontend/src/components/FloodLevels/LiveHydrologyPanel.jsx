@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { SpatialUiIcon } from '../LandingPage/VehicleIcon'
 import { t, translateTrend } from '../../i18n/translations'
 
@@ -35,7 +36,7 @@ function formatObservedClock(iso) {
   })
 }
 
-export default function LiveHydrologyPanel({
+function LiveHydrologyPanel({
   hydrology,
   loading = false,
   lang = 'en',
@@ -241,6 +242,7 @@ export default function LiveHydrologyPanel({
                       <button
                         type="button"
                         className="hospital-locate-btn river-locate-btn"
+                        aria-label={t(lang, 'locateItemOnMap', { name: basin.name })}
                         onClick={() =>
                           onLocateBasin({
                             lat: basin.lat,
@@ -267,3 +269,5 @@ export default function LiveHydrologyPanel({
     </section>
   )
 }
+
+export default memo(LiveHydrologyPanel)

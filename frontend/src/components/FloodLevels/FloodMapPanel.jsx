@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { evaluatePassability } from './streetFloodData'
@@ -14,15 +14,30 @@ import './FloodMapPanel.css'
 
 const TILE_OSM = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+}
+
+function truncatePinLabel(value, maxLen = 20) {
+  const clean = String(value ?? '').trim()
+  if (clean.length <= maxLen) return clean
+  return `${clean.slice(0, maxLen - 1)}…`
+}
+
 function statusColor(status, isDark) {
   if (status === 'passable') return isDark ? '#4ade80' : '#15803d'
-  if (status === 'caution') return isDark ? '#fbbf24' : '#a16207'
+  if (status === 'caution') return isDark ? '#fbbf24' : '#b45309'
   return isDark ? '#f87171' : '#c81e1e'
 }
 
 function riverColor(riskLevel, isDark) {
   if (riskLevel === 'high') return isDark ? '#f87171' : '#c81e1e'
-  if (riskLevel === 'elevated') return isDark ? '#fbbf24' : '#a16207'
+  if (riskLevel === 'elevated') return isDark ? '#fbbf24' : '#b45309'
   return isDark ? '#38bdf8' : '#0284c7'
 }
 
@@ -92,7 +107,9 @@ function buildRiverPopupNode(basin) {
   if (basin.waterLevelM != null) {
     const deltaSign = basin.delta1hM > 0 ? '+' : ''
     const deltaText =
-      basin.delta1hM != null ? ` · 1h ${deltaSign}${Number(basin.delta1hM).toFixed(2)} m` : ''
+      basin.delta1hM != null
+        ? ` · 1h ${deltaSign}${Number(basin.delta1hM).toFixed(2)} m`
+        : ''
     metric.textContent = `${Number(basin.waterLevelM).toFixed(2)} EL.m${deltaText}`
 
     const thresholdText =
@@ -112,14 +129,45 @@ function buildRiverPopupNode(basin) {
   return wrap
 }
 
-export default function FloodMapPanel({
+function buildEndpointPopupNode({ role, label, coords, routePlan }) {
+  const wrap = document.createElement('div')
+  wrap.className = 'fmap-popup'
+
+  const kicker = document.createElement('div')
+  kicker.className = `fmap-popup-role ${role === 'origin' ? 'is-start' : 'is-end'}`
+  kicker.textContent =
+    role === 'origin' ? 'A · YOUR LOCATION (START)' : 'B · DESTINATION (ENDPOINT)'
+  wrap.appendChild(kicker)
+
+  const title = document.createElement('strong')
+  title.textContent = label
+  wrap.appendChild(title)
+
+  const coordLine = document.createElement('div')
+  coordLine.className = 'fmap-popup-sub'
+  coordLine.textContent = `${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`
+  wrap.appendChild(coordLine)
+
+  if (role === 'dest' && routePlan) {
+    const metric = document.createElement('div')
+    metric.className = 'fmap-popup-metric'
+    metric.textContent = `${routePlan.directKm} km · ${routePlan.directEtaMins} min (${routePlan.status.toUpperCase()})`
+    wrap.appendChild(metric)
+  }
+
+  return wrap
+}
+
+function FloodMapPanel({
   floodRows,
   vehicle,
+  route = null,
   routePlan,
   hydrology = null,
   resolvedTheme = 'light',
   lang = 'en',
   focusedTarget = null,
+  isLiteMode = false,
 }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
@@ -128,15 +176,18 @@ export default function FloodMapPanel({
   const floodLayerRef = useRef(null)
   const riverLayerRef = useRef(null)
   const hospitalLayerRef = useRef(null)
+  const originMarkerRef = useRef(null)
+  const destMarkerRef = useRef(null)
+  const routeBoundsRef = useRef(null)
 
-  const [isRadarEnabled, setIsRadarEnabled] = useState(true)
+  const [isRadarEnabled, setIsRadarEnabled] = useState(() => !isLiteMode)
   const [radarData, setRadarData] = useState(null)
   const [radarFrameIdx, setRadarFrameIdx] = useState(0)
   const [isRadarPlaying, setIsRadarPlaying] = useState(false)
 
   const isDark = resolvedTheme === 'dark'
 
-  // Initialize Leaflet map once
+  // Initialize Leaflet map once with canvas rendering for low-end device smoothness
   useEffect(() => {
     const el = containerRef.current
     if (!el || mapRef.current) return
@@ -145,11 +196,18 @@ export default function FloodMapPanel({
       center: [14.5995, 121.012],
       zoom: 12,
       zoomControl: true,
+      preferCanvas: true,
+      fadeAnimation: !isLiteMode,
+      zoomAnimation: !isLiteMode,
+      markerZoomAnimation: !isLiteMode,
     })
 
     const radarPane = map.createPane('radarPane')
     radarPane.style.zIndex = '350'
     radarPane.style.pointerEvents = 'none'
+
+    const endpointPane = map.createPane('endpointPane')
+    endpointPane.style.zIndex = '650'
 
     L.tileLayer(TILE_OSM, {
       attribution: '&copy; OpenStreetMap contributors',
@@ -185,7 +243,11 @@ export default function FloodMapPanel({
       floodLayerRef.current = null
       riverLayerRef.current = null
       hospitalLayerRef.current = null
+      originMarkerRef.current = null
+      destMarkerRef.current = null
+      routeBoundsRef.current = null
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Fetch & periodically refresh RainViewer live radar frames when radar overlay is enabled
@@ -309,7 +371,7 @@ export default function FloodMapPanel({
     }
   }, [floodRows, vehicle.maxSafeCm, isDark, lang])
 
-  // Sync live GloFAS river discharge markers
+  // Sync live PAGASA / GloFAS river markers
   useEffect(() => {
     const group = riverLayerRef.current
     if (!group) return
@@ -325,19 +387,22 @@ export default function FloodMapPanel({
         color: isDark ? '#090b0f' : '#ffffff',
         weight: 2,
         fillColor: color,
-        fillOpacity: 0.9,
+        fillOpacity: 0.92,
       })
       marker.bindPopup(buildRiverPopupNode(basin))
       marker.addTo(group)
     }
   }, [hydrology, isDark])
 
-  // Sync route & safe dry detour bypass polylines
+  // Sync route, safe dry detour bypass polylines, and bold A/B Start & Endpoint pins
   useEffect(() => {
     const group = routeLayerRef.current
     const map = mapRef.current
     if (!group || !map) return
     group.clearLayers()
+    originMarkerRef.current = null
+    destMarkerRef.current = null
+    routeBoundsRef.current = null
 
     if (!routePlan) return
 
@@ -347,51 +412,120 @@ export default function FloodMapPanel({
           ? '#f87171'
           : '#c81e1e'
         : isDark
-          ? '#94a3b8'
-          : '#334155'
+          ? '#60a5fa'
+          : '#1d4ed8'
+
+    // Outer casing line so route pops clearly over busy map streets
+    L.polyline(routePlan.directPath, {
+      color: isDark ? '#090b0f' : '#ffffff',
+      weight: 8,
+      opacity: 0.85,
+    }).addTo(group)
 
     const directLine = L.polyline(routePlan.directPath, {
       color: directColor,
-      weight: 4,
-      opacity: routePlan.bypass ? 0.6 : 0.9,
-      dashArray: routePlan.bypass ? '6 6' : undefined,
+      weight: 4.5,
+      opacity: routePlan.bypass ? 0.65 : 0.95,
+      dashArray: routePlan.bypass ? '8 6' : undefined,
     }).addTo(group)
 
     if (routePlan.bypass?.path?.length) {
+      L.polyline(routePlan.bypass.path, {
+        color: isDark ? '#090b0f' : '#ffffff',
+        weight: 8,
+        opacity: 0.8,
+      }).addTo(group)
+
       L.polyline(routePlan.bypass.path, {
         color: isDark ? '#4ade80' : '#15803d',
         weight: 5,
         opacity: 0.95,
       }).addTo(group)
+
+      const midIdx = Math.floor(routePlan.bypass.path.length / 2)
+      const midPt = routePlan.bypass.path[midIdx]
+      if (midPt) {
+        L.marker(midPt, {
+          pane: 'endpointPane',
+          interactive: false,
+          icon: L.divIcon({
+            className: 'fmap-bypass-tag-wrap',
+            html: '<span class="fmap-bypass-tag">DRY DETOUR</span>',
+            iconSize: [90, 20],
+            iconAnchor: [45, 10],
+          }),
+        }).addTo(group)
+      }
     }
 
+    const originName = routePlan.originLabel || route?.origin || 'Start'
+    const destName = routePlan.destLabel || route?.destination || 'Destination'
+
     if (routePlan.originPt) {
-      L.circleMarker([routePlan.originPt.lat, routePlan.originPt.lng], {
-        radius: 7,
-        color: isDark ? '#f1f5f9' : '#14171a',
-        weight: 2.5,
-        fillColor: isDark ? '#090b0f' : '#ffffff',
-        fillOpacity: 1,
-      }).addTo(group)
+      const startIcon = L.divIcon({
+        className: 'fmap-endpoint-pin-wrap',
+        html: `<div class="fmap-endpoint-marker is-start"><span class="fmap-ep-badge">A</span><span class="fmap-ep-tag">START · ${escapeHtml(truncatePinLabel(originName, 18))}</span></div>`,
+        iconSize: [180, 32],
+        iconAnchor: [14, 16],
+      })
+      const startMarker = L.marker(
+        [routePlan.originPt.lat, routePlan.originPt.lng],
+        {
+          pane: 'endpointPane',
+          icon: startIcon,
+          zIndexOffset: 900,
+        }
+      )
+      startMarker.bindPopup(
+        buildEndpointPopupNode({
+          role: 'origin',
+          label: originName,
+          coords: routePlan.originPt,
+          routePlan,
+        })
+      )
+      startMarker.addTo(group)
+      originMarkerRef.current = startMarker
     }
 
     if (routePlan.destPt) {
-      L.circleMarker([routePlan.destPt.lat, routePlan.destPt.lng], {
-        radius: 7,
-        color: isDark ? '#090b0f' : '#ffffff',
-        weight: 2,
-        fillColor: isDark ? '#f1f5f9' : '#14171a',
-        fillOpacity: 1,
-      }).addTo(group)
+      const endIcon = L.divIcon({
+        className: 'fmap-endpoint-pin-wrap',
+        html: `<div class="fmap-endpoint-marker is-end"><span class="fmap-ep-badge">B</span><span class="fmap-ep-tag">END · ${escapeHtml(truncatePinLabel(destName, 18))}</span></div>`,
+        iconSize: [180, 32],
+        iconAnchor: [14, 16],
+      })
+      const endMarker = L.marker(
+        [routePlan.destPt.lat, routePlan.destPt.lng],
+        {
+          pane: 'endpointPane',
+          icon: endIcon,
+          zIndexOffset: 950,
+        }
+      )
+      endMarker.bindPopup(
+        buildEndpointPopupNode({
+          role: 'dest',
+          label: destName,
+          coords: routePlan.destPt,
+          routePlan,
+        })
+      )
+      endMarker.addTo(group)
+      destMarkerRef.current = endMarker
     }
 
     const bounds = directLine.getBounds()
     if (bounds.isValid()) {
-      map.fitBounds(bounds.pad(0.22), {
-        animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      routeBoundsRef.current = bounds
+      const reduce =
+        isLiteMode ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      map.fitBounds(bounds.pad(0.24), {
+        animate: !reduce,
       })
     }
-  }, [routePlan, isDark])
+  }, [routePlan, route, isDark, isLiteMode])
 
   // Sync hospital ER markers when Emergency Ambulance mode is active
   useEffect(() => {
@@ -415,16 +549,48 @@ export default function FloodMapPanel({
     }
   }, [vehicle.id, vehicle.maxSafeCm, floodRows])
 
-  // Pan to focused corridor, river basin, or hospital
+  const shouldAnimatePan = () =>
+    !isLiteMode &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  const handleFocusEndpoint = (role) => {
+    const map = mapRef.current
+    if (!map) return
+    const animate = shouldAnimatePan()
+
+    if (role === 'fit' && routeBoundsRef.current?.isValid()) {
+      map.fitBounds(routeBoundsRef.current.pad(0.24), { animate })
+      return
+    }
+
+    const pt = role === 'origin' ? routePlan?.originPt : routePlan?.destPt
+    const marker = role === 'origin' ? originMarkerRef.current : destMarkerRef.current
+    if (!pt) return
+
+    map.setView([pt.lat, pt.lng], 15, { animate })
+    marker?.openPopup()
+  }
+
+  // Pan to focused corridor, river basin, hospital, or route endpoint
   useEffect(() => {
     const map = mapRef.current
     if (!map || !focusedTarget) return
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    map.flyTo([focusedTarget.lat, focusedTarget.lng], 15, {
-      animate: !reduce,
-      duration: 0.5,
-    })
-  }, [focusedTarget])
+    const animate =
+      !isLiteMode &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    if (focusedTarget.role === 'fit' && routeBoundsRef.current?.isValid()) {
+      map.fitBounds(routeBoundsRef.current.pad(0.24), { animate })
+      return
+    }
+
+    map.setView([focusedTarget.lat, focusedTarget.lng], 15, { animate })
+    if (focusedTarget.role === 'origin') {
+      originMarkerRef.current?.openPopup()
+    } else if (focusedTarget.role === 'dest') {
+      destMarkerRef.current?.openPopup()
+    }
+  }, [focusedTarget, isLiteMode])
 
   const activeFrame = radarData?.frames?.[radarFrameIdx]
   const radarTimeLabel = activeFrame?.time
@@ -434,31 +600,154 @@ export default function FloodMapPanel({
       })
     : null
 
+  const safeLimitCm = Math.max(0, vehicle.maxSafeCm - 8)
+  const activeOriginLabel = routePlan?.originLabel || route?.origin
+  const activeDestLabel = routePlan?.destLabel || route?.destination
+
   return (
     <div className={`flood-map-shell ${isDark ? 'is-dark' : ''}`}>
+      {routePlan?.originPt && routePlan?.destPt && (
+        <div
+          className="fmap-route-quickbar"
+          role="region"
+          aria-label="Route endpoints quick focus"
+        >
+          <button
+            type="button"
+            className="fmap-quick-pin-btn is-start"
+            onClick={() => handleFocusEndpoint('origin')}
+          >
+            <span className="fmap-quick-badge is-start" aria-hidden="true">
+              A
+            </span>
+            <span className="fmap-quick-text">
+              {truncatePinLabel(activeOriginLabel || 'Start', 22)}
+            </span>
+          </button>
+
+          <span className="fmap-quick-sep" aria-hidden="true">
+            → {routePlan.directKm} km · {routePlan.directEtaMins}m →
+          </span>
+
+          <button
+            type="button"
+            className="fmap-quick-pin-btn is-end"
+            onClick={() => handleFocusEndpoint('dest')}
+          >
+            <span className="fmap-quick-badge is-end" aria-hidden="true">
+              B
+            </span>
+            <span className="fmap-quick-text">
+              {truncatePinLabel(activeDestLabel || 'Destination', 22)}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className="fmap-quick-fit-btn"
+            onClick={() => handleFocusEndpoint('fit')}
+          >
+            {t(lang, 'fitRouteBtn')}
+          </button>
+        </div>
+      )}
+
       <div
         ref={containerRef}
         className="flood-map-canvas"
         role="region"
         aria-label="Metro Manila live flood and rainfall radar map"
       />
-      <div className="flood-map-legend">
-        <div className="fmap-keys-group" aria-hidden="true">
-          <span className="fmap-key">
-            <i className="dot-safe" /> Passable
-          </span>
-          <span className="fmap-key">
-            <i className="dot-caution" /> Caution
-          </span>
-          <span className="fmap-key">
-            <i className="dot-danger" /> Impassable
-          </span>
-          <span className="fmap-key">
-            <i className="dot-river" /> River
-          </span>
-          <span className="fmap-key">
-            <i className="line-bypass" /> Dry Bypass
-          </span>
+
+      <section
+        className="flood-map-legend"
+        aria-label={t(lang, 'mapLegendAria')}
+      >
+        <div className="fmap-legend-groups">
+          <div className="fmap-legend-group">
+            <h3 className="fmap-legend-heading">
+              {t(lang, 'legendGroupPassability', {
+                vehicle: vehicle.name,
+                cm: vehicle.maxSafeCm,
+              })}
+            </h3>
+            <ul className="fmap-legend-list">
+              <li className="fmap-key">
+                <span className="fmap-sym bar-safe" aria-hidden="true">
+                  ✓
+                </span>
+                <span>
+                  {t(lang, 'legendPassableDesc', { max: safeLimitCm })}
+                </span>
+              </li>
+              <li className="fmap-key">
+                <span className="fmap-sym bar-caution" aria-hidden="true">
+                  !
+                </span>
+                <span>
+                  {t(lang, 'legendCautionDesc', { cm: vehicle.maxSafeCm })}
+                </span>
+              </li>
+              <li className="fmap-key">
+                <span className="fmap-sym bar-danger" aria-hidden="true">
+                  ✕
+                </span>
+                <span>
+                  {t(lang, 'legendImpassableDesc', { cm: vehicle.maxSafeCm })}
+                </span>
+              </li>
+            </ul>
+          </div>
+
+          <div className="fmap-legend-group">
+            <h3 className="fmap-legend-heading">
+              {t(lang, 'legendGroupRoute')}
+            </h3>
+            <ul className="fmap-legend-list">
+              <li className="fmap-key">
+                <span className="fmap-sym pin-a" aria-hidden="true">
+                  A
+                </span>
+                <span>
+                  {t(lang, 'legendStartPin')}
+                  {activeOriginLabel
+                    ? `: ${truncatePinLabel(activeOriginLabel, 18)}`
+                    : ''}
+                </span>
+              </li>
+              <li className="fmap-key">
+                <span className="fmap-sym pin-b" aria-hidden="true">
+                  B
+                </span>
+                <span>
+                  {t(lang, 'legendEndPin')}
+                  {activeDestLabel
+                    ? `: ${truncatePinLabel(activeDestLabel, 18)}`
+                    : ''}
+                </span>
+              </li>
+              <li className="fmap-key">
+                <i className="line-route" aria-hidden="true" />
+                <span>{t(lang, 'legendDirectRoute')}</span>
+              </li>
+              <li className="fmap-key">
+                <i className="line-bypass" aria-hidden="true" />
+                <span>{t(lang, 'legendDryDetour')}</span>
+              </li>
+              <li className="fmap-key">
+                <i className="dot-river" aria-hidden="true" />
+                <span>{t(lang, 'legendRiverGauge')}</span>
+              </li>
+              {vehicle.id === 'emergency-ambulance' && (
+                <li className="fmap-key">
+                  <span className="fmap-sym pin-h" aria-hidden="true">
+                    H
+                  </span>
+                  <span>{t(lang, 'legendHospitalEr')}</span>
+                </li>
+              )}
+            </ul>
+          </div>
         </div>
 
         <div className="radar-controls">
@@ -504,7 +793,9 @@ export default function FloodMapPanel({
             </span>
           )}
         </div>
-      </div>
+      </section>
     </div>
   )
 }
+
+export default memo(FloodMapPanel)

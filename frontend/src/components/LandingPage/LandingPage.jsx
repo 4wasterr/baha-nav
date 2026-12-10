@@ -40,6 +40,8 @@ export default function LandingPage({
   onToggleVehicleChoices,
   isRainPaused: controlledRainPaused,
   onToggleRain,
+  isLiteMode = false,
+  onToggleLiteMode,
   hydrology = null,
   dataSource = 'connecting',
   isTelemetryLoading = false,
@@ -53,12 +55,6 @@ export default function LandingPage({
   const [selectedVehicle, setSelectedVehicle] = useState(initialConfirmedVehicle)
   const [confirmedVehicle, setConfirmedVehicle] = useState(
     initialConfirmedVehicle
-  )
-  const [mouseOffset, setMouseOffset] = useState({ x: 0, y: 0 })
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
-    typeof window !== 'undefined'
-      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      : false
   )
   const [localRainPaused, setLocalRainPaused] = useState(() =>
     typeof window !== 'undefined'
@@ -80,12 +76,8 @@ export default function LandingPage({
   useEffect(() => {
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
     const handleMotionChange = (event) => {
-      setPrefersReducedMotion(event.matches)
-      if (event.matches) {
-        if (controlledRainPaused === undefined) {
-          setLocalRainPaused(true)
-        }
-        setMouseOffset({ x: 0, y: 0 })
+      if (event.matches && controlledRainPaused === undefined) {
+        setLocalRainPaused(true)
       }
     }
     motionQuery.addEventListener('change', handleMotionChange)
@@ -127,23 +119,6 @@ export default function LandingPage({
     }
   }, [showVehicleChoices])
 
-  const isMotionDisabled =
-    isRainPaused ||
-    prefersReducedMotion ||
-    (typeof window !== 'undefined' &&
-      window.matchMedia('(pointer: coarse)').matches)
-
-  const handleMouseMove = (e) => {
-    if (isMotionDisabled) return
-    const x = (e.clientX / window.innerWidth - 0.5) * 2
-    const y = (e.clientY / window.innerHeight - 0.5) * 2
-    setMouseOffset({ x, y })
-  }
-
-  const handleMouseLeave = () => {
-    setMouseOffset({ x: 0, y: 0 })
-  }
-
   const handleCategoryClick = (category) => {
     if (category.hasDialog) {
       setActiveDialogCategory(category)
@@ -169,8 +144,6 @@ export default function LandingPage({
   const handleCloseDialog = () => {
     setIsDialogOpen(false)
   }
-
-  const effectiveOffset = isMotionDisabled ? { x: 0, y: 0 } : mouseOffset
 
   const rainfall = hydrology?.rainfall
   const rainTier = rainfall?.alertLevel || 'clear'
@@ -211,42 +184,39 @@ export default function LandingPage({
       : t(lang, 'telemetryOffline')
 
   return (
-    <div
-      className="spatial-landing-root"
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-    >
-      {/* Layer 1: Whisper-Faint Technical Target Markers & Hairlines */}
-      <div className="spatial-sky-backdrop" aria-hidden="true">
-        <span className="fui-target-node node-top-left" />
-        <span className="fui-target-node node-top-right" />
-        <span className="fui-target-node node-bottom-right" />
-        <span className="fui-hairline-crosshair" />
-      </div>
+    <div className="spatial-landing-root">
+      {!isLiteMode && (
+        <>
+          {/* Layer 1: Whisper-Faint Technical Target Markers & Hairlines */}
+          <div className="spatial-sky-backdrop" aria-hidden="true">
+            <span className="fui-target-node node-top-left" />
+            <span className="fui-target-node node-top-right" />
+            <span className="fui-target-node node-bottom-right" />
+            <span className="fui-hairline-crosshair" />
+          </div>
 
-      {/* Layer 2: 3D Perspective Coordinate Grid & Concentric Radar Arcs */}
-      <div className="spatial-perspective-stage" aria-hidden="true">
-        <div
-          className="spatial-holo-grid"
-          style={{
-            transform: `rotateX(68deg) translate3d(${effectiveOffset.x * -10}px, 0, 0)`,
-          }}
-        >
-          <div className="spatial-radar-ring ring-1" />
-          <div className="spatial-radar-ring ring-2" />
-          <div className="spatial-radar-ring ring-3" />
-        </div>
-      </div>
+          {/* Layer 2: 3D Perspective Coordinate Grid & Concentric Radar Arcs */}
+          <div className="spatial-perspective-stage" aria-hidden="true">
+            <div className="spatial-holo-grid">
+              <div className="spatial-radar-ring ring-1" />
+              <div className="spatial-radar-ring ring-2" />
+              <div className="spatial-radar-ring ring-3" />
+            </div>
+          </div>
 
-      {/* Layer 3: Subtle Atmospheric Rain & Surface Ripple Canvas */}
-      <RainCanvas
-        mouseOffset={effectiveOffset}
-        paused={isRainPaused}
-        intensity={hasLiveRainfall ? rainTier : 'clear'}
-      />
+          {/* Layer 3: Subtle Atmospheric Rain & Surface Ripple Canvas */}
+          <RainCanvas
+            paused={isRainPaused}
+            intensity={hasLiveRainfall ? rainTier : 'clear'}
+          />
+        </>
+      )}
 
       {/* Layer 4: Minimalist Foreground Technical HUD Shell */}
       <div className="spatial-ui-shell">
+        <a href="#main-content" className="skip-link visually-hidden">
+          {t(lang, 'skipToMain')}
+        </a>
         <header className="spatial-hud-topbar">
           <div className="hud-brand-pill">
             <span className="hud-pulse-dot" aria-hidden="true" />
@@ -301,19 +271,33 @@ export default function LandingPage({
               </button>
             )}
 
-            <button
-              type="button"
-              className="hud-pill hud-motion-btn"
-              onClick={toggleRain}
-            >
-              <SpatialUiIcon
-                name={isRainPaused ? 'play' : 'pause'}
-                className="hud-pill-icon"
-              />
-              <span>
-                {isRainPaused ? t(lang, 'playRain') : t(lang, 'pauseRain')}
-              </span>
-            </button>
+            {onToggleLiteMode && (
+              <button
+                type="button"
+                className={`hud-pill hud-motion-btn ${isLiteMode ? 'is-lite-active' : ''}`}
+                onClick={onToggleLiteMode}
+                aria-pressed={isLiteMode}
+              >
+                <SpatialUiIcon name="waves" className="hud-pill-icon" />
+                <span>{isLiteMode ? t(lang, 'liteModeOn') : t(lang, 'liteModeOff')}</span>
+              </button>
+            )}
+
+            {!isLiteMode && (
+              <button
+                type="button"
+                className="hud-pill hud-motion-btn"
+                onClick={toggleRain}
+              >
+                <SpatialUiIcon
+                  name={isRainPaused ? 'play' : 'pause'}
+                  className="hud-pill-icon"
+                />
+                <span>
+                  {isRainPaused ? t(lang, 'playRain') : t(lang, 'pauseRain')}
+                </span>
+              </button>
+            )}
 
             {onOpenSos && (
               <button
@@ -329,7 +313,7 @@ export default function LandingPage({
         </header>
 
         {/* Main Center Minimalist Aerospace FUI Console */}
-        <main className="spatial-center-stage">
+        <main id="main-content" tabIndex={-1} className="spatial-center-stage">
           <section className="spatial-hero-console">
             <span className="fui-bracket top-left" aria-hidden="true" />
             <span className="fui-bracket top-right" aria-hidden="true" />
@@ -364,10 +348,9 @@ export default function LandingPage({
                 <div className="active-route-bar">
                   <div className="active-route-summary">
                     <span className="route-stop-chip">
-                      <SpatialUiIcon
-                        name="locate"
-                        className="route-bar-icon"
-                      />
+                      <span className="route-pin-badge pin-start" aria-hidden="true">
+                        A
+                      </span>
                       <span className="route-stop-label">
                         {t(lang, 'fromLabel')}
                       </span>
@@ -380,10 +363,9 @@ export default function LandingPage({
                       />
                     </span>
                     <span className="route-stop-chip">
-                      <SpatialUiIcon
-                        name="mapPin"
-                        className="route-bar-icon"
-                      />
+                      <span className="route-pin-badge pin-end" aria-hidden="true">
+                        B
+                      </span>
                       <span className="route-stop-label">
                         {t(lang, 'toLabel')}
                       </span>

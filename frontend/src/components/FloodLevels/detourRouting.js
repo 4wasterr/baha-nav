@@ -83,13 +83,10 @@ export async function reverseGeocodeCoords(lat, lng) {
     : `GPS (${lat.toFixed(4)}, ${lng.toFixed(4)})`
 
   try {
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), 3500)
     const res = await fetch(
       `https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}`,
-      { signal: controller.signal }
+      { signal: AbortSignal.timeout(3500) }
     )
-    clearTimeout(timer)
     if (!res.ok) return fallbackLabel
     const json = await res.json()
     const props = json?.features?.[0]?.properties
@@ -116,6 +113,38 @@ export function findNearestCorridor(lat, lng, corridors) {
     }
   }
   return best
+}
+
+function hasLocalCoordMatch(label, explicitCoords, floodRows) {
+  if (
+    explicitCoords &&
+    typeof explicitCoords.lat === 'number' &&
+    typeof explicitCoords.lng === 'number'
+  ) {
+    return true
+  }
+
+  const text = (label || '').toLowerCase()
+  if (/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/.test(text)) {
+    return true
+  }
+
+  if (
+    floodRows.some(
+      (r) =>
+        text.includes(r.street.toLowerCase().replace('ñ', 'n')) ||
+        text.includes(r.street.toLowerCase())
+    )
+  ) {
+    return true
+  }
+
+  return floodRows.some((r) =>
+    r.area
+      .toLowerCase()
+      .split('/')
+      .some((part) => text.includes(part.trim()))
+  )
 }
 
 export function resolveEndpointCoords(label, explicitCoords, floodRows) {
@@ -182,14 +211,41 @@ export async function computeFloodAwareRoute({
 }) {
   if (!route) return null
 
+  let originCoords = route.originCoords ?? null
+  let destCoords = route.destinationCoords ?? null
+
+  const needsOriginGeocode =
+    !hasLocalCoordMatch(route.origin, originCoords, floodRows) &&
+    Boolean(route.origin?.trim())
+  const needsDestGeocode =
+    !hasLocalCoordMatch(route.destination, destCoords, floodRows) &&
+    Boolean(route.destination?.trim())
+
+  if (needsOriginGeocode || needsDestGeocode) {
+    const [originMatches, destMatches] = await Promise.all([
+      needsOriginGeocode
+        ? searchPlacesMetroManila(route.origin, signal).catch(() => [])
+        : Promise.resolve([]),
+      needsDestGeocode
+        ? searchPlacesMetroManila(route.destination, signal).catch(() => [])
+        : Promise.resolve([]),
+    ])
+    if (originMatches[0]) {
+      originCoords = { lat: originMatches[0].lat, lng: originMatches[0].lng }
+    }
+    if (destMatches[0]) {
+      destCoords = { lat: destMatches[0].lat, lng: destMatches[0].lng }
+    }
+  }
+
   const originPt = resolveEndpointCoords(
     route.origin,
-    route.originCoords,
+    originCoords,
     floodRows
   )
   const destPt = resolveEndpointCoords(
     route.destination,
-    route.destinationCoords,
+    destCoords,
     floodRows
   )
 
@@ -201,15 +257,12 @@ export async function computeFloodAwareRoute({
   let baseMins = Math.max(6, Math.round((directKm / 22) * 60))
 
   try {
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), 3800)
-    const onAbort = () => controller.abort()
-    signal?.addEventListener('abort', onAbort)
+    const osrmSignal = signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(3800)])
+      : AbortSignal.timeout(3800)
 
     const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${originPt.lng},${originPt.lat};${destPt.lng},${destPt.lat}?overview=full&geometries=geojson`
-    const res = await fetch(osrmUrl, { signal: controller.signal })
-    clearTimeout(timer)
-    signal?.removeEventListener('abort', onAbort)
+    const res = await fetch(osrmUrl, { signal: osrmSignal })
 
     if (res.ok) {
       const json = await res.json()
@@ -280,6 +333,8 @@ export async function computeFloodAwareRoute({
   }
 
   return {
+    originLabel: route.origin,
+    destLabel: route.destination,
     originPt,
     destPt,
     directPath,

@@ -40,29 +40,29 @@
 
     --ink-primary-light: #14171a;
     --ink-primary-dark: #f1f5f9;
-    --ink-secondary-light: #525862;
-    --ink-secondary-dark: #a6b0bf;
-    --ink-muted-light: #5c636e;
-    --ink-muted-dark: #8e98a8;
-    --ink-subtle-light: rgb(20 23 26 / 0.28);
-    --ink-subtle-dark: rgb(241 245 249 / 0.28);
+    --ink-secondary-light: #3f4650;
+    --ink-secondary-dark: #b6c0ce;
+    --ink-muted-light: #4b525c;
+    --ink-muted-dark: #9ea8b8;
+    --ink-subtle-light: rgb(20 23 26 / 0.34);
+    --ink-subtle-dark: rgb(241 245 249 / 0.32);
     --ink-inverted-light: #ffffff;
     --ink-inverted-dark: #090b0f;
 
-    --border-hairline-light: rgb(20 23 26 / 0.12);
-    --border-hairline-dark: rgb(255 255 255 / 0.14);
-    --border-hover-light: rgb(20 23 26 / 0.28);
-    --border-hover-dark: rgb(255 255 255 / 0.3);
+    --border-hairline-light: rgb(20 23 26 / 0.14);
+    --border-hairline-dark: rgb(255 255 255 / 0.16);
+    --border-hover-light: rgb(20 23 26 / 0.32);
+    --border-hover-dark: rgb(255 255 255 / 0.34);
     --border-active-light: #14171a;
     --border-active-dark: #e2e8f0;
     --border-grid-light: rgb(20 23 26 / 0.045);
     --border-grid-dark: rgb(255 255 255 / 0.045);
-    --border-input-light: rgb(20 23 26 / 0.35);
-    --border-input-dark: rgb(255 255 255 / 0.28);
+    --border-input-light: rgb(20 23 26 / 0.38);
+    --border-input-dark: rgb(255 255 255 / 0.32);
 
     --signal-safe-light: #15803d;
     --signal-safe-dark: #4ade80;
-    --signal-caution-light: #a16207;
+    --signal-caution-light: #854d0e;
     --signal-caution-dark: #fbbf24;
     --signal-danger-light: #c81e1e;
     --signal-danger-dark: #f87171;
@@ -290,5 +290,81 @@
     ::view-transition-new(*) {
       animation: none !important;
     }
+  }
+}
+
+/* Low-end / Lite performance mode overrides */
+:root[data-perf='lite'] {
+  --surface-panel: var(--surface-solid);
+  --shadow-soft: none;
+  --shadow-modal: 0 4px 16px rgb(0 0 0 / 0.2);
+}
+
+:root[data-perf='lite'] .hud-brand-pill,
+:root[data-perf='lite'] .hud-pill,
+:root[data-perf='lite'] .spatial-hero-console,
+:root[data-perf='lite'] .flood-dashboard-panel,
+:root[data-perf='lite'] .footer-depth-legend,
+:root[data-perf='lite'] .spatial-dialog::backdrop,
+:root[data-perf='lite'] .spatial-modal-window {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+:root[data-perf='lite'] .hud-pulse-dot,
+:root[data-perf='lite'] .spatial-radar-ring,
+:root[data-perf='lite'] .kicker-dot {
+  animation: none !important;
+}
+
+:root[data-perf='lite'] .spatial-category-btn,
+:root[data-perf='lite'] .spatial-select-vehicle-btn,
+:root[data-perf='lite'] .spatial-dialog,
+:root[data-perf='lite'] .spatial-dialog::backdrop {
+  transition-duration: 0.01ms !important;
+}
+
+@layer utilities {
+  .visually-hidden:where(:not(:focus-within, :active)) {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    inline-size: 1px !important;
+    block-size: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+  }
+
+  .skip-link:focus-visible {
+    position: fixed !important;
+    inset-block-start: 0.75rem;
+    inset-inline-start: 0.75rem;
+    z-index: 1000;
+    padding: 0.55rem 0.95rem;
+    border-radius: var(--radius-xs);
+    border: 2px solid var(--ink-primary);
+    background: var(--surface-solid);
+    color: var(--ink-primary);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: var(--shadow-modal);
+    outline: 3px solid var(--ink-primary);
+    outline-offset: 2px;
+  }
+
+  .lazy-dashboard-fallback {
+    min-block-size: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    color: var(--ink-secondary);
+    background: var(--bg-canvas);
   }
 }

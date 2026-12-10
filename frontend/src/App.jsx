@@ -1,10 +1,37 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import LandingPage from './components/LandingPage/LandingPage'
 import RouteSetupDialog from './components/LandingPage/RouteSetupDialog'
 import SosHotlinesDialog from './components/LandingPage/SosHotlinesDialog'
-import StreetFloodPage from './components/FloodLevels/StreetFloodPage'
 import { useLiveTelemetry } from './hooks/useLiveTelemetry'
+import { t } from './i18n/translations'
+
+const StreetFloodPage = lazy(() =>
+  import('./components/FloodLevels/StreetFloodPage')
+)
+
+function detectLowPowerDevice() {
+  if (typeof window === 'undefined') return false
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const lowCores =
+    typeof navigator.hardwareConcurrency === 'number' &&
+    navigator.hardwareConcurrency <= 4
+  const lowMem =
+    typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 4
+  const saveData = Boolean(navigator.connection?.saveData)
+  return reducedMotion || lowCores || lowMem || saveData
+}
+
+function readInitialLiteMode() {
+  try {
+    const stored = localStorage.getItem('baha-nav-lite-mode')
+    if (stored === 'on') return true
+    if (stored === 'off') return false
+  } catch {
+    // Ignore storage access errors
+  }
+  return detectLowPowerDevice()
+}
 
 function readStoredScheme() {
   try {
@@ -41,6 +68,7 @@ export default function App() {
   })
   const [storedScheme, setStoredScheme] = useState(readStoredScheme)
   const [systemDark, setSystemDark] = useState(getSystemDark)
+  const [isLiteMode, setIsLiteMode] = useState(readInitialLiteMode)
   const [isRainPaused, setIsRainPaused] = useState(() =>
     typeof window !== 'undefined'
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -70,6 +98,10 @@ export default function App() {
       // Ignore storage quota/privacy restrictions
     }
   }, [lang])
+
+  useEffect(() => {
+    document.documentElement.dataset.perf = isLiteMode ? 'lite' : 'full'
+  }, [isLiteMode])
 
   useEffect(() => {
     const meta = document.querySelector('meta[name="color-scheme"]')
@@ -127,6 +159,18 @@ export default function App() {
     setLang((prev) => (prev === 'en' ? 'fil' : 'en'))
   }
 
+  const toggleLiteMode = () => {
+    setIsLiteMode((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem('baha-nav-lite-mode', next ? 'on' : 'off')
+      } catch {
+        // Ignore storage errors
+      }
+      return next
+    })
+  }
+
   const navigateWithTransition = (nextView, nextVehicle = confirmedVehicle) => {
     const applyUpdate = () => {
       flushSync(() => {
@@ -150,9 +194,9 @@ export default function App() {
       }
     }
 
-    if (typeof document.startViewTransition !== 'function') {
+    if (isLiteMode || typeof document.startViewTransition !== 'function') {
       applyUpdate()
-      focusDestination()
+      requestAnimationFrame(focusDestination)
       return
     }
 
@@ -173,27 +217,37 @@ export default function App() {
   return (
     <>
       {activeView === 'flood-levels' && confirmedVehicle ? (
-        <StreetFloodPage
-          vehicle={confirmedVehicle}
-          route={route}
-          onOpenRouteDialog={() => setIsRouteDialogOpen(true)}
-          lang={lang}
-          onToggleLang={toggleLang}
-          resolvedTheme={resolvedTheme}
-          onToggleTheme={toggleTheme}
-          onOpenSos={() => setIsSosOpen(true)}
-          isRainPaused={isRainPaused}
-          onToggleRain={() => setIsRainPaused((prev) => !prev)}
-          floodRows={floodRows}
-          dataSource={dataSource}
-          liveHydrology={hydrology}
-          isHydrologyLoading={isTelemetryLoading}
-          isRefreshing={isTelemetryRefreshing}
-          lastSyncedAt={lastSyncedAt}
-          onRefresh={refreshTelemetry}
-          onBack={() => navigateWithTransition('landing', confirmedVehicle)}
-          headingRef={floodHeadingRef}
-        />
+        <Suspense
+          fallback={
+            <div className="lazy-dashboard-fallback" role="status">
+              {t(lang, 'loadingDashboard')}
+            </div>
+          }
+        >
+          <StreetFloodPage
+            vehicle={confirmedVehicle}
+            route={route}
+            onOpenRouteDialog={() => setIsRouteDialogOpen(true)}
+            lang={lang}
+            onToggleLang={toggleLang}
+            resolvedTheme={resolvedTheme}
+            onToggleTheme={toggleTheme}
+            onOpenSos={() => setIsSosOpen(true)}
+            isRainPaused={isRainPaused}
+            onToggleRain={() => setIsRainPaused((prev) => !prev)}
+            isLiteMode={isLiteMode}
+            onToggleLiteMode={toggleLiteMode}
+            floodRows={floodRows}
+            dataSource={dataSource}
+            liveHydrology={hydrology}
+            isHydrologyLoading={isTelemetryLoading}
+            isRefreshing={isTelemetryRefreshing}
+            lastSyncedAt={lastSyncedAt}
+            onRefresh={refreshTelemetry}
+            onBack={() => navigateWithTransition('landing', confirmedVehicle)}
+            headingRef={floodHeadingRef}
+          />
+        </Suspense>
       ) : (
         <LandingPage
           initialConfirmedVehicle={confirmedVehicle}
@@ -208,6 +262,8 @@ export default function App() {
           onToggleVehicleChoices={() => setShowVehicleChoices((prev) => !prev)}
           isRainPaused={isRainPaused}
           onToggleRain={() => setIsRainPaused((prev) => !prev)}
+          isLiteMode={isLiteMode}
+          onToggleLiteMode={toggleLiteMode}
           hydrology={hydrology}
           dataSource={dataSource}
           isTelemetryLoading={isTelemetryLoading}

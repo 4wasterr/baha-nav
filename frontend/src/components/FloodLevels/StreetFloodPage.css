@@ -91,14 +91,14 @@
   }
 
   .telemetry-refresh-btn {
-    min-block-size: 1.85rem;
-    padding: 0.2rem 0.6rem;
+    min-block-size: 2.25rem;
+    padding: 0.25rem 0.75rem;
     border-radius: var(--radius-xs);
     border: 1px solid var(--border-hairline);
     background: var(--surface-solid);
     color: var(--ink-primary);
     font-family: var(--font-mono);
-    font-size: 0.68rem;
+    font-size: 0.72rem;
     font-weight: 500;
     cursor: pointer;
     transition: background-color 0.16s ease, border-color 0.16s ease;
@@ -179,41 +179,118 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: 0.9rem;
     flex-wrap: wrap;
-    padding: 0.65rem 1rem;
+    padding: 0.8rem 1rem;
     margin-block-end: 1.25rem;
     border-radius: var(--radius-xs);
     background: var(--surface-solid);
     border: 1px solid var(--border-hairline);
   }
 
-  .flood-route-info {
+  .route-journey-visual {
+    flex: 1 1 32rem;
     display: flex;
     align-items: center;
     gap: 0.65rem;
     flex-wrap: wrap;
   }
 
-  .flood-route-kicker {
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-    font-weight: 500;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--ink-muted);
-    padding: 0.1rem 0.45rem;
-    border: 1px solid var(--border-hairline);
-    background: var(--surface-subtle);
-  }
-
-  .flood-route-path {
+  .route-endpoint-card {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    flex-wrap: wrap;
+    gap: 0.55rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-subtle);
+    min-inline-size: 0;
+
+    &.is-start {
+      border-inline-start: 3px solid #1d4ed8;
+    }
+
+    &.is-end {
+      border-inline-start: 3px solid #c81e1e;
+    }
+  }
+
+  .route-endpoint-text {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+  }
+
+  .route-endpoint-kicker {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-secondary);
+  }
+
+  .route-endpoint-name {
     font-size: 0.88rem;
     color: var(--ink-primary);
+    overflow-wrap: anywhere;
+  }
+
+  .route-journey-connector {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex: 0 1 auto;
+  }
+
+  .route-connector-bar {
+    display: inline-block;
+    inline-size: 1.15rem;
+    block-size: 2px;
+    background: var(--border-hover);
+  }
+
+  .route-connector-metric {
+    padding: 0.14rem 0.5rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-solid);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+
+  .route-banner-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+  }
+
+  .route-focus-btn {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.25rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-solid);
+    color: var(--ink-primary);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--border-hover);
+      background: var(--surface-hover);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--ink-primary);
+      outline-offset: 2px;
+    }
   }
 
   .on-route-pill {
@@ -1029,6 +1106,13 @@
     background: var(--surface-solid);
     border: 1px solid var(--border-hairline);
 
+    &.hydrology-panel,
+    &.commuter-advisory-panel,
+    &.emergency-dispatch-panel {
+      content-visibility: auto;
+      contain-intrinsic-size: auto none auto 320px;
+    }
+
     &.emergency-dispatch-panel {
       border-inline-start: 3px solid var(--signal-emergency);
       background: color-mix(in oklab, var(--signal-emergency) 4%, var(--surface-solid));
@@ -1548,6 +1632,61 @@
     }
   }
 
+  .footer-depth-cards {
+    inline-size: 100%;
+    max-inline-size: 75rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.55rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .depth-swatch-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 0.5rem;
+    inline-size: 100%;
+  }
+
+  .depth-swatch-list .depth-chip {
+    padding: 0.4rem 0.6rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-solid);
+    font-size: 0.74rem;
+    line-height: 1.35;
+
+    & i {
+      inline-size: 0.8rem;
+      block-size: 0.8rem;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    &.swatch-dry i {
+      background: var(--signal-safe);
+      border-color: var(--signal-safe);
+    }
+
+    &.swatch-gutter i {
+      background: #0284c7;
+      border-color: #0284c7;
+    }
+
+    &.swatch-knee i {
+      background: var(--signal-caution);
+      border-color: var(--signal-caution);
+    }
+
+    &.swatch-waist i {
+      background: var(--signal-danger);
+      border-color: var(--signal-danger);
+    }
+  }
+
   @media (pointer: coarse) {
     .flood-toolbar button,
     .flood-toolbar select,
@@ -1556,7 +1695,9 @@
     .commuter-toggle-btn,
     .hospital-er-link,
     .hospital-locate-btn,
-    .river-locate-btn {
+    .river-locate-btn,
+    .route-focus-btn,
+    .telemetry-refresh-btn {
       min-block-size: 2.75rem;
     }
   }
@@ -1574,7 +1715,9 @@
     .commuter-card,
     .hydrology-card,
     .rainfall-station-chip,
-    .river-basin-row {
+    .river-basin-row,
+    .route-endpoint-card,
+    .depth-swatch-list .depth-chip {
       border: 1px solid CanvasText;
       background: Canvas;
       color: CanvasText;
@@ -1587,7 +1730,9 @@
     .view-mode-btn,
     .commuter-toggle-btn,
     .hospital-er-link,
-    .hospital-locate-btn {
+    .hospital-locate-btn,
+    .route-focus-btn,
+    .telemetry-refresh-btn {
       border: 1px solid ButtonBorder;
     }
 

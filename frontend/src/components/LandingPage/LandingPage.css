@@ -274,6 +274,11 @@
       background: var(--surface-solid);
       border-color: var(--border-hover);
     }
+
+    &.is-lite-active {
+      border-color: var(--signal-safe);
+      color: var(--signal-safe);
+    }
   }
 
   .hud-pulse-dot {
@@ -513,7 +518,29 @@
   .route-stop-chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.32rem;
+    gap: 0.35rem;
+  }
+
+  .route-pin-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 1.35rem;
+    block-size: 1.35rem;
+    border-radius: 50%;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #ffffff;
+    flex-shrink: 0;
+
+    &.pin-start {
+      background: #1d4ed8;
+    }
+
+    &.pin-end {
+      background: #c81e1e;
+    }
   }
 
   .route-stop-label {

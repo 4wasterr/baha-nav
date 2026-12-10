@@ -67,6 +67,8 @@ export default function StreetFloodPage({
   onOpenSos,
   isRainPaused,
   onToggleRain,
+  isLiteMode = false,
+  onToggleLiteMode,
   floodRows = DEFAULT_FLOOD_ROWS,
   dataSource = 'connecting',
   liveHydrology = null,
@@ -85,12 +87,6 @@ export default function StreetFloodPage({
   const [routePlan, setRoutePlan] = useState(null)
   const [focusedTarget, setFocusedTarget] = useState(null)
   const [commuterOverride, setCommuterOverride] = useState(null)
-  const [mouseOffset, setMouseOffset] = useState({ x: 0, y: 0 })
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
-    typeof window !== 'undefined'
-      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      : false
-  )
 
   const searchId = useId()
   const areaId = useId()
@@ -125,33 +121,6 @@ export default function StreetFloodPage({
 
   const handleRefresh = () => {
     onRefresh?.()
-  }
-
-  useEffect(() => {
-    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const handleMotionChange = (event) => {
-      setPrefersReducedMotion(event.matches)
-      if (event.matches) {
-        setMouseOffset({ x: 0, y: 0 })
-      }
-    }
-    motionQuery.addEventListener('change', handleMotionChange)
-    return () => motionQuery.removeEventListener('change', handleMotionChange)
-  }, [])
-
-  const isMotionDisabled =
-    isRainPaused ||
-    prefersReducedMotion ||
-    (typeof window !== 'undefined' &&
-      window.matchMedia('(pointer: coarse)').matches)
-
-  const effectiveOffset = isMotionDisabled ? { x: 0, y: 0 } : mouseOffset
-
-  const handleMouseMove = (e) => {
-    if (isMotionDisabled) return
-    const x = (e.clientX / window.innerWidth - 0.5) * 2
-    const y = (e.clientY / window.innerHeight - 0.5) * 2
-    setMouseOffset({ x, y })
   }
 
   const areas = useMemo(() => {
@@ -222,10 +191,21 @@ export default function StreetFloodPage({
     setSortBy('depth-desc')
   }
 
-  const handleFocusCoords = (lat, lng, idKey) => {
+  const handleFocusCoords = (lat, lng, idKey, role) => {
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
     setViewMode((prev) => (prev === 'list' ? 'split' : prev))
-    setFocusedTarget({ lat, lng, key: `${idKey}-${Date.now()}` })
+    setFocusedTarget({ lat, lng, role, key: `${idKey}-${Date.now()}` })
+  }
+
+  const handleFitRoute = () => {
+    if (!activeRoutePlan?.originPt) return
+    setViewMode((prev) => (prev === 'list' ? 'split' : prev))
+    setFocusedTarget({
+      lat: activeRoutePlan.originPt.lat,
+      lng: activeRoutePlan.originPt.lng,
+      role: 'fit',
+      key: `fit-route-${Date.now()}`,
+    })
   }
 
   const statusOptions = [
@@ -279,42 +259,39 @@ export default function StreetFloodPage({
             : t(lang, 'offlineSample')
 
   return (
-    <div
-      className="spatial-landing-root"
-      onMouseMove={handleMouseMove}
-      onMouseLeave={() => setMouseOffset({ x: 0, y: 0 })}
-    >
-      {/* Layer 1: Whisper-Faint Technical Target Markers & Hairlines */}
-      <div className="spatial-sky-backdrop" aria-hidden="true">
-        <span className="fui-target-node node-top-left" />
-        <span className="fui-target-node node-top-right" />
-        <span className="fui-target-node node-bottom-right" />
-        <span className="fui-hairline-crosshair" />
-      </div>
+    <div className="spatial-landing-root">
+      {!isLiteMode && (
+        <>
+          {/* Layer 1: Whisper-Faint Technical Target Markers & Hairlines */}
+          <div className="spatial-sky-backdrop" aria-hidden="true">
+            <span className="fui-target-node node-top-left" />
+            <span className="fui-target-node node-top-right" />
+            <span className="fui-target-node node-bottom-right" />
+            <span className="fui-hairline-crosshair" />
+          </div>
 
-      {/* Layer 2: 3D Perspective Coordinate Grid & Concentric Radar Arcs */}
-      <div className="spatial-perspective-stage" aria-hidden="true">
-        <div
-          className="spatial-holo-grid"
-          style={{
-            transform: `rotateX(68deg) translate3d(${effectiveOffset.x * -10}px, 0, 0)`,
-          }}
-        >
-          <div className="spatial-radar-ring ring-1" />
-          <div className="spatial-radar-ring ring-2" />
-          <div className="spatial-radar-ring ring-3" />
-        </div>
-      </div>
+          {/* Layer 2: 3D Perspective Coordinate Grid & Concentric Radar Arcs */}
+          <div className="spatial-perspective-stage" aria-hidden="true">
+            <div className="spatial-holo-grid">
+              <div className="spatial-radar-ring ring-1" />
+              <div className="spatial-radar-ring ring-2" />
+              <div className="spatial-radar-ring ring-3" />
+            </div>
+          </div>
 
-      {/* Layer 3: Subtle Atmospheric Rain & Surface Ripple Canvas */}
-      <RainCanvas
-        mouseOffset={effectiveOffset}
-        paused={isRainPaused}
-        intensity={liveHydrology?.rainfall?.alertLevel || 'clear'}
-      />
+          {/* Layer 3: Subtle Atmospheric Rain & Surface Ripple Canvas */}
+          <RainCanvas
+            paused={isRainPaused}
+            intensity={liveHydrology?.rainfall?.alertLevel || 'clear'}
+          />
+        </>
+      )}
 
       {/* Layer 4: Minimalist Street Flood Levels Shell */}
       <div className="spatial-ui-shell">
+        <a href="#main-content" className="skip-link visually-hidden">
+          {t(lang, 'skipToMain')}
+        </a>
         <header className="spatial-hud-topbar">
           <div className="hud-nav-cluster">
             <button
@@ -381,19 +358,33 @@ export default function StreetFloodPage({
               </button>
             )}
 
-            <button
-              type="button"
-              className="hud-pill hud-motion-btn"
-              onClick={onToggleRain}
-            >
-              <SpatialUiIcon
-                name={isRainPaused ? 'play' : 'pause'}
-                className="hud-pill-icon"
-              />
-              <span>
-                {isRainPaused ? t(lang, 'playRain') : t(lang, 'pauseRain')}
-              </span>
-            </button>
+            {onToggleLiteMode && (
+              <button
+                type="button"
+                className={`hud-pill hud-motion-btn ${isLiteMode ? 'is-lite-active' : ''}`}
+                onClick={onToggleLiteMode}
+                aria-pressed={isLiteMode}
+              >
+                <SpatialUiIcon name="waves" className="hud-pill-icon" />
+                <span>{isLiteMode ? t(lang, 'liteModeOn') : t(lang, 'liteModeOff')}</span>
+              </button>
+            )}
+
+            {!isLiteMode && (
+              <button
+                type="button"
+                className="hud-pill hud-motion-btn"
+                onClick={onToggleRain}
+              >
+                <SpatialUiIcon
+                  name={isRainPaused ? 'play' : 'pause'}
+                  className="hud-pill-icon"
+                />
+                <span>
+                  {isRainPaused ? t(lang, 'playRain') : t(lang, 'pauseRain')}
+                </span>
+              </button>
+            )}
 
             {onOpenSos && (
               <button
@@ -408,7 +399,7 @@ export default function StreetFloodPage({
           </div>
         </header>
 
-        <main className="flood-main-stage">
+        <main id="main-content" tabIndex={-1} className="flood-main-stage">
           <section className="flood-dashboard-panel">
             <span className="fui-bracket top-left" aria-hidden="true" />
             <span className="fui-bracket top-right" aria-hidden="true" />
@@ -482,41 +473,102 @@ export default function StreetFloodPage({
                 </div>
               </div>
 
-              {/* Confirmed Route Banner */}
+              {/* Confirmed Visual A -> B Route Journey Card */}
               {route && (
                 <div className="flood-route-banner">
-                  <div className="flood-route-info">
-                    <span className="flood-route-kicker">
-                      {t(lang, 'routeLabel')}
-                    </span>
-                    <span className="flood-route-path">
-                      <SpatialUiIcon
-                        name="locate"
-                        className="route-bar-icon"
-                      />
-                      <strong>{route.origin}</strong>
-                      <SpatialUiIcon
-                        name="arrowRight"
-                        className="route-bar-icon"
-                      />
-                      <SpatialUiIcon
-                        name="mapPin"
-                        className="route-bar-icon"
-                      />
-                      <strong>{route.destination}</strong>
-                    </span>
+                  <div className="route-journey-visual">
+                    <div className="route-endpoint-card is-start">
+                      <span className="route-pin-badge pin-start" aria-hidden="true">
+                        A
+                      </span>
+                      <div className="route-endpoint-text">
+                        <span className="route-endpoint-kicker">
+                          {t(lang, 'startPinLabel')}
+                        </span>
+                        <strong className="route-endpoint-name">
+                          {route.origin}
+                        </strong>
+                      </div>
+                      {activeRoutePlan?.originPt && (
+                        <button
+                          type="button"
+                          className="route-focus-btn"
+                          onClick={() =>
+                            handleFocusCoords(
+                              activeRoutePlan.originPt.lat,
+                              activeRoutePlan.originPt.lng,
+                              'route-origin',
+                              'origin'
+                            )
+                          }
+                        >
+                          {t(lang, 'focusStartPin')}
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="route-journey-connector" aria-hidden="true">
+                      <span className="route-connector-bar" />
+                      {activeRoutePlan && (
+                        <span className="route-connector-metric">
+                          {activeRoutePlan.directKm} km · {activeRoutePlan.directEtaMins} min
+                        </span>
+                      )}
+                      <span className="route-connector-bar" />
+                    </div>
+
+                    <div className="route-endpoint-card is-end">
+                      <span className="route-pin-badge pin-end" aria-hidden="true">
+                        B
+                      </span>
+                      <div className="route-endpoint-text">
+                        <span className="route-endpoint-kicker">
+                          {t(lang, 'endPinLabel')}
+                        </span>
+                        <strong className="route-endpoint-name">
+                          {route.destination}
+                        </strong>
+                      </div>
+                      {activeRoutePlan?.destPt && (
+                        <button
+                          type="button"
+                          className="route-focus-btn"
+                          onClick={() =>
+                            handleFocusCoords(
+                              activeRoutePlan.destPt.lat,
+                              activeRoutePlan.destPt.lng,
+                              'route-dest',
+                              'dest'
+                            )
+                          }
+                        >
+                          {t(lang, 'focusEndPin')}
+                        </button>
+                      )}
+                    </div>
                   </div>
 
-                  {onOpenRouteDialog && (
-                    <button
-                      type="button"
-                      className="route-edit-btn"
-                      onClick={onOpenRouteDialog}
-                    >
-                      <SpatialUiIcon name="edit" className="route-bar-icon" />
-                      <span>{t(lang, 'editRoute')}</span>
-                    </button>
-                  )}
+                  <div className="route-banner-actions">
+                    {activeRoutePlan?.originPt && activeRoutePlan?.destPt && (
+                      <button
+                        type="button"
+                        className="route-focus-btn"
+                        onClick={handleFitRoute}
+                      >
+                        {t(lang, 'fitRouteBtn')}
+                      </button>
+                    )}
+                    {onOpenRouteDialog && (
+                      <button
+                        type="button"
+                        className="route-edit-btn"
+                        onClick={onOpenRouteDialog}
+                      >
+                        <SpatialUiIcon name="edit" className="route-bar-icon" />
+                        <span>{t(lang, 'editRoute')}</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -737,11 +789,13 @@ export default function StreetFloodPage({
                     <FloodMapPanel
                       floodRows={filteredRows}
                       vehicle={vehicle}
+                      route={route}
                       routePlan={activeRoutePlan}
                       hydrology={liveHydrology}
                       resolvedTheme={resolvedTheme}
                       lang={lang}
                       focusedTarget={focusedTarget}
+                      isLiteMode={isLiteMode}
                     />
                   </div>
                 )}
@@ -813,7 +867,9 @@ export default function StreetFloodPage({
                                             row.id
                                           )
                                         }
-                                        title={t(lang, 'locateOnMap')}
+                                        aria-label={t(lang, 'locateItemOnMap', {
+                                          name: `${row.street}, ${row.area}`,
+                                        })}
                                       >
                                         {row.street}
                                       </button>
@@ -967,15 +1023,32 @@ export default function StreetFloodPage({
           </section>
         </main>
 
-        {/* Bottom Minimalist Depth Reference Legend */}
+        {/* Bottom Clear Visual Depth Reference Legend */}
         <footer className="spatial-hud-footer">
-          <div className="footer-depth-legend">
+          <section
+            className="footer-depth-legend footer-depth-cards"
+            aria-label={t(lang, 'depthReference')}
+          >
             <span className="legend-title">{t(lang, 'depthReference')}</span>
-            <span className="depth-chip">{t(lang, 'depthDryRef')}</span>
-            <span className="depth-chip">{t(lang, 'depthGutterRef')}</span>
-            <span className="depth-chip">{t(lang, 'depthKneeRef')}</span>
-            <span className="depth-chip">{t(lang, 'depthWaistRef')}</span>
-          </div>
+            <ul className="depth-swatch-list">
+              <li className="depth-chip swatch-dry">
+                <i aria-hidden="true" />
+                <span>{t(lang, 'depthDryRef')}</span>
+              </li>
+              <li className="depth-chip swatch-gutter">
+                <i aria-hidden="true" />
+                <span>{t(lang, 'depthGutterRef')}</span>
+              </li>
+              <li className="depth-chip swatch-knee">
+                <i aria-hidden="true" />
+                <span>{t(lang, 'depthKneeRef')}</span>
+              </li>
+              <li className="depth-chip swatch-waist">
+                <i aria-hidden="true" />
+                <span>{t(lang, 'depthWaistRef')}</span>
+              </li>
+            </ul>
+          </section>
         </footer>
       </div>
 
