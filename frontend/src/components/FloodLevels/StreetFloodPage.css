@@ -200,25 +200,23 @@
     display: inline-flex;
     align-items: center;
     gap: 0.55rem;
-    padding: 0.5rem 0.72rem;
-    border-radius: var(--radius-xs);
-    border: 2px solid var(--border-hairline);
+    padding: 0.48rem 0.7rem;
+    border-radius: 6px;
+    border: 1px solid var(--border-hairline);
     background: var(--surface-subtle);
     min-inline-size: 0;
-    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    transition: border-color 0.16s ease, background-color 0.16s ease;
 
     &.is-start {
-      border-color: #1d4ed8;
-      border-inline-start-width: 5px;
-      background: color-mix(in oklab, #1d4ed8 7%, var(--surface-solid));
-      box-shadow: 0 0 0 2px color-mix(in oklab, #1d4ed8 14%, transparent);
+      border-color: color-mix(in oklab, #2563eb 36%, transparent);
+      border-inline-start: 3px solid color-mix(in oklab, #2563eb 65%, transparent);
+      background: color-mix(in oklab, #2563eb 4%, var(--surface-solid));
     }
 
     &.is-end {
-      border-color: #c81e1e;
-      border-inline-start-width: 5px;
-      background: color-mix(in oklab, #c81e1e 7%, var(--surface-solid));
-      box-shadow: 0 0 0 2px color-mix(in oklab, #c81e1e 14%, transparent);
+      border-color: color-mix(in oklab, #dc2626 36%, transparent);
+      border-inline-start: 3px solid color-mix(in oklab, #dc2626 65%, transparent);
+      background: color-mix(in oklab, #dc2626 4%, var(--surface-solid));
     }
   }
 
@@ -334,84 +332,75 @@
     scroll-margin-block: 5rem;
   }
 
-  .flood-table tbody tr.is-start-card > th,
-  .flood-table tbody tr.is-start-card > td {
-    border-block-start: 2px solid #1d4ed8;
-    border-block-end: 2px solid #1d4ed8;
-    background: color-mix(in oklab, #1d4ed8 4%, var(--surface-solid));
-  }
+  @container flood-table (inline-size >= 46rem) {
+    .flood-table tbody tr.is-start-card > th,
+    .flood-table tbody tr.is-start-card > td {
+      border-block-start: 1px solid color-mix(in oklab, #2563eb 34%, transparent);
+      border-block-end: 1px solid color-mix(in oklab, #2563eb 34%, transparent);
+      background: color-mix(in oklab, #2563eb 3%, var(--surface-solid));
+    }
 
-  .flood-table tbody tr.is-start-card > th {
-    border-inline-start: 5px solid #1d4ed8;
-    box-shadow: none;
-    background: color-mix(in oklab, #1d4ed8 7%, var(--surface-solid));
-  }
+    .flood-table tbody tr.is-start-card > th {
+      border-inline-start: 3px solid color-mix(in oklab, #2563eb 65%, transparent);
+      box-shadow: none;
+      background: color-mix(in oklab, #2563eb 5%, var(--surface-solid));
+    }
 
-  .flood-table tbody tr.is-start-card > td:last-child {
-    border-inline-end: 2px solid #1d4ed8;
-  }
+    .flood-table tbody tr.is-end-card > th,
+    .flood-table tbody tr.is-end-card > td {
+      border-block-start: 1px solid color-mix(in oklab, #dc2626 34%, transparent);
+      border-block-end: 1px solid color-mix(in oklab, #dc2626 34%, transparent);
+      background: color-mix(in oklab, #dc2626 3%, var(--surface-solid));
+    }
 
-  .flood-table tbody tr.is-end-card > th,
-  .flood-table tbody tr.is-end-card > td {
-    border-block-start: 2px solid #c81e1e;
-    border-block-end: 2px solid #c81e1e;
-    background: color-mix(in oklab, #c81e1e 4%, var(--surface-solid));
-  }
+    .flood-table tbody tr.is-end-card > th {
+      border-inline-start: 3px solid color-mix(in oklab, #dc2626 65%, transparent);
+      box-shadow: none;
+      background: color-mix(in oklab, #dc2626 5%, var(--surface-solid));
+    }
 
-  .flood-table tbody tr.is-end-card > th {
-    border-inline-start: 5px solid #c81e1e;
-    box-shadow: none;
-    background: color-mix(in oklab, #c81e1e 7%, var(--surface-solid));
-  }
+    .flood-table tbody tr.is-both-card > th,
+    .flood-table tbody tr.is-both-card > td {
+      border-block-start: 1px solid color-mix(in oklab, #6d28d9 34%, transparent);
+      border-block-end: 1px solid color-mix(in oklab, #6d28d9 34%, transparent);
+      background: color-mix(in oklab, #6d28d9 3%, var(--surface-solid));
+    }
 
-  .flood-table tbody tr.is-end-card > td:last-child {
-    border-inline-end: 2px solid #c81e1e;
-  }
-
-  .flood-table tbody tr.is-both-card > th,
-  .flood-table tbody tr.is-both-card > td {
-    border-block-start: 2px solid #6d28d9;
-    border-block-end: 2px solid #6d28d9;
-    background: color-mix(in oklab, #6d28d9 4%, var(--surface-solid));
-  }
-
-  .flood-table tbody tr.is-both-card > th {
-    border-inline-start: 5px solid #6d28d9;
-    box-shadow: none;
-    background: color-mix(in oklab, #6d28d9 7%, var(--surface-solid));
-  }
-
-  .flood-table tbody tr.is-both-card > td:last-child {
-    border-inline-end: 2px solid #6d28d9;
-  }
-
-  .flood-table tbody tr.is-focused-card > th,
-  .flood-table tbody tr.is-focused-card > td {
-    filter: brightness(0.985);
+    .flood-table tbody tr.is-both-card > th {
+      border-inline-start: 3px solid color-mix(in oklab, #6d28d9 65%, transparent);
+      box-shadow: none;
+      background: color-mix(in oklab, #6d28d9 5%, var(--surface-solid));
+    }
   }
 
   .endpoint-card-badge {
     display: inline-flex;
     align-items: center;
-    padding: 0.12rem 0.48rem;
+    padding: 0.1rem 0.45rem;
     border-radius: var(--radius-pill);
     font-family: var(--font-mono);
-    font-size: 0.65rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
+    font-size: 0.64rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
     text-transform: uppercase;
-    color: #ffffff;
+    border: 1px solid transparent;
 
     &.is-start {
-      background: #1d4ed8;
+      background: color-mix(in oklab, #2563eb 10%, var(--surface-solid));
+      border-color: color-mix(in oklab, #2563eb 28%, transparent);
+      color: color-mix(in oklab, #1d4ed8 85%, var(--ink-primary));
     }
 
     &.is-end {
-      background: #c81e1e;
+      background: color-mix(in oklab, #dc2626 10%, var(--surface-solid));
+      border-color: color-mix(in oklab, #dc2626 28%, transparent);
+      color: color-mix(in oklab, #b91c1c 85%, var(--ink-primary));
     }
 
     &.is-both {
-      background: #6d28d9;
+      background: color-mix(in oklab, #6d28d9 10%, var(--surface-solid));
+      border-color: color-mix(in oklab, #6d28d9 28%, transparent);
+      color: color-mix(in oklab, #6d28d9 85%, var(--ink-primary));
     }
   }
 
@@ -1036,49 +1025,48 @@
     }
 
     .flood-table tbody tr {
-      margin-block-end: 0.85rem;
+      margin-block-end: 0.9rem;
       border: 1px solid var(--border-hairline);
+      border-radius: 6px;
       background: var(--surface-solid);
+      overflow: hidden;
 
       &:last-child {
         margin-block-end: 0;
       }
 
       &.is-start-card {
-        border: 2.5px solid #1d4ed8;
-        border-inline-start-width: 6px;
-        box-shadow: 0 0 0 3px color-mix(in oklab, #1d4ed8 16%, transparent);
+        border: 1.5px solid color-mix(in oklab, #2563eb 40%, transparent);
 
         .street-row-header {
-          background: color-mix(in oklab, #1d4ed8 10%, var(--surface-solid));
+          background: color-mix(in oklab, #2563eb 5%, var(--surface-solid));
+          border-block-end-color: color-mix(in oklab, #2563eb 18%, transparent);
         }
 
         &.is-focused-card {
-          box-shadow: 0 0 0 4px color-mix(in oklab, #1d4ed8 32%, transparent);
+          box-shadow: 0 0 0 3px color-mix(in oklab, #2563eb 14%, transparent);
         }
       }
 
       &.is-end-card {
-        border: 2.5px solid #c81e1e;
-        border-inline-start-width: 6px;
-        box-shadow: 0 0 0 3px color-mix(in oklab, #c81e1e 16%, transparent);
+        border: 1.5px solid color-mix(in oklab, #dc2626 40%, transparent);
 
         .street-row-header {
-          background: color-mix(in oklab, #c81e1e 10%, var(--surface-solid));
+          background: color-mix(in oklab, #dc2626 5%, var(--surface-solid));
+          border-block-end-color: color-mix(in oklab, #dc2626 18%, transparent);
         }
 
         &.is-focused-card {
-          box-shadow: 0 0 0 4px color-mix(in oklab, #c81e1e 32%, transparent);
+          box-shadow: 0 0 0 3px color-mix(in oklab, #dc2626 14%, transparent);
         }
       }
 
       &.is-both-card {
-        border: 2.5px solid #6d28d9;
-        border-inline-start-width: 6px;
-        box-shadow: 0 0 0 3px color-mix(in oklab, #6d28d9 16%, transparent);
+        border: 1.5px solid color-mix(in oklab, #6d28d9 40%, transparent);
 
         .street-row-header {
-          background: color-mix(in oklab, #6d28d9 10%, var(--surface-solid));
+          background: color-mix(in oklab, #6d28d9 5%, var(--surface-solid));
+          border-block-end-color: color-mix(in oklab, #6d28d9 18%, transparent);
         }
       }
     }
@@ -1086,12 +1074,14 @@
     .street-row-header {
       position: static;
       background: var(--surface-subtle);
-      border-block-end: 1px solid var(--border-hairline);
+      border-block-end: 1px solid color-mix(in oklab, var(--border-hairline) 55%, transparent);
       min-inline-size: 0;
+      box-shadow: none;
     }
 
     .flood-table tbody td {
-      padding: 0.75rem 1rem;
+      border: none;
+      padding: 0.52rem 0.95rem;
       min-inline-size: 0;
     }
 
@@ -1282,6 +1272,111 @@
         color: var(--signal-danger);
       }
     }
+  }
+
+  /* Easiest & Alternative Routes Switcher */
+  .route-alternatives-strip {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    margin-block-end: 1.25rem;
+  }
+
+  .route-alternatives-heading {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+
+  .route-alternatives-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 0.65rem;
+  }
+
+  .route-alt-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.28rem;
+    padding: 0.65rem 0.8rem;
+    border-radius: 6px;
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-solid);
+    color: var(--ink-primary);
+    text-align: start;
+    cursor: pointer;
+    transition: border-color 0.14s ease, background-color 0.14s ease;
+
+    &:hover {
+      border-color: var(--border-hover);
+      background: var(--surface-hover);
+    }
+
+    &.is-selected {
+      border-color: color-mix(in oklab, #2563eb 55%, transparent);
+      background: color-mix(in oklab, #2563eb 5%, var(--surface-solid));
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--ink-primary);
+      outline-offset: 2px;
+    }
+  }
+
+  .route-alt-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+    inline-size: 100%;
+  }
+
+  .route-alt-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.08rem 0.45rem;
+    border-radius: var(--radius-pill);
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 600;
+    border: 1px solid var(--border-hairline);
+    color: var(--ink-secondary);
+    background: var(--surface-subtle);
+
+    &.is-easiest {
+      border-color: color-mix(in oklab, var(--signal-safe) 40%, transparent);
+      color: var(--signal-safe);
+      background: color-mix(in oklab, var(--signal-safe) 8%, var(--surface-solid));
+    }
+
+    &.is-blocked {
+      border-color: color-mix(in oklab, var(--signal-danger) 40%, transparent);
+      color: var(--signal-danger);
+      background: color-mix(in oklab, var(--signal-danger) 8%, var(--surface-solid));
+    }
+  }
+
+  .route-alt-eta {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+
+  .route-alt-via {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+
+  .route-alt-meta {
+    font-family: var(--font-mono);
+    font-size: 0.69rem;
+    color: var(--ink-secondary);
   }
 
   /* ------------------------------------------------------------------------
@@ -1952,7 +2047,9 @@
     .commuter-toggle-btn,
     .hospital-er-link,
     .hospital-locate-btn,
+    .river-locate-btn,
     .route-focus-btn,
+    .route-alt-card,
     .telemetry-refresh-btn {
       border: 1px solid ButtonBorder;
     }

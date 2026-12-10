@@ -117,6 +117,7 @@ export default function StreetFloodPage({
   const [sortOverride, setSortOverride] = useState(null)
   const [viewMode, setViewMode] = useState('split')
   const [routePlan, setRoutePlan] = useState(null)
+  const [selectedAlt, setSelectedAlt] = useState({ routeKey: '', index: 0 })
   const [focusedTarget, setFocusedTarget] = useState(null)
   const [activeEndpointFocus, setActiveEndpointFocus] = useState(null)
   const [commuterOverride, setCommuterOverride] = useState(null)
@@ -155,7 +156,36 @@ export default function StreetFloodPage({
     }
   }, [route, vehicle, floodRows])
 
-  const activeRoutePlan = route ? routePlan : null
+  const rawRoutePlan = route ? routePlan : null
+  const activeRouteKey = route
+    ? `${route.origin}|${route.originCoords?.lat ?? ''},${route.originCoords?.lng ?? ''}|${route.destination}|${route.destinationCoords?.lat ?? ''},${route.destinationCoords?.lng ?? ''}`
+    : ''
+  const effectiveAltIndex =
+    selectedAlt.routeKey === activeRouteKey &&
+    rawRoutePlan?.alternatives?.[selectedAlt.index]
+      ? selectedAlt.index
+      : 0
+
+  const activeRoutePlan = useMemo(() => {
+    if (!rawRoutePlan) return null
+    const chosen = rawRoutePlan.alternatives?.[effectiveAltIndex]
+    if (!chosen) return rawRoutePlan
+    return {
+      ...rawRoutePlan,
+      directPath: chosen.directPath,
+      directKm: chosen.directKm,
+      directEtaMins: chosen.directEtaMins,
+      turnCount: chosen.turnCount,
+      viaLabel: chosen.viaLabel,
+      blocked: chosen.blocked,
+      caution: chosen.caution,
+      onRouteIds: chosen.onRouteIds,
+      corridorOrderMap: chosen.corridorOrderMap,
+      routeRoads: chosen.routeRoads,
+      bypass: chosen.bypass,
+      status: chosen.status,
+    }
+  }, [rawRoutePlan, effectiveAltIndex])
 
   const handleRefresh = () => {
     onRefresh?.()
@@ -893,6 +923,65 @@ export default function StreetFloodPage({
                 </div>
               )}
 
+              {/* Easiest & Alternative Route Switcher */}
+              {activeRoutePlan?.alternatives?.length > 0 && (
+                <div
+                  className="route-alternatives-strip"
+                  role="region"
+                  aria-label={t(lang, 'routeOptionsHeading')}
+                >
+                  <span className="route-alternatives-heading">
+                    {t(lang, 'routeOptionsHeading')}
+                  </span>
+                  <div className="route-alternatives-grid">
+                    {activeRoutePlan.alternatives.map((alt, idx) => {
+                      const isSelected = idx === effectiveAltIndex
+                      const isBlockedAlt = alt.status === 'blocked'
+                      return (
+                        <button
+                          key={alt.id}
+                          type="button"
+                          aria-pressed={isSelected}
+                          className={`route-alt-card ${
+                            isSelected ? 'is-selected' : ''
+                          }`}
+                          onClick={() =>
+                            setSelectedAlt({
+                              routeKey: activeRouteKey,
+                              index: idx,
+                            })
+                          }
+                        >
+                          <div className="route-alt-top">
+                            <span
+                              className={`route-alt-tag ${
+                                isBlockedAlt
+                                  ? 'is-blocked'
+                                  : alt.isEasiest
+                                    ? 'is-easiest'
+                                    : ''
+                              }`}
+                            >
+                              {t(lang, alt.tagKey)}
+                            </span>
+                            <span className="route-alt-eta">
+                              {alt.directEtaMins} min
+                            </span>
+                          </div>
+                          <strong className="route-alt-via">
+                            {alt.viaLabel}
+                          </strong>
+                          <span className="route-alt-meta">
+                            {alt.directKm} km ·{' '}
+                            {t(lang, 'turnsCount', { count: alt.turnCount })}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* 4 Summary KPI Cards */}
               <div className="flood-kpi-grid">
                 <div className="flood-kpi-card">
@@ -1093,6 +1182,13 @@ export default function StreetFloodPage({
                       vehicle={vehicle}
                       route={route}
                       routePlan={activeRoutePlan}
+                      selectedAltIndex={effectiveAltIndex}
+                      onSelectAlternative={(idx) =>
+                        setSelectedAlt({
+                          routeKey: activeRouteKey,
+                          index: idx,
+                        })
+                      }
                       onUpdateRoute={onUpdateRoute}
                       onFocusEndpointRole={handleFocusEndpointCard}
                       hydrology={liveHydrology}

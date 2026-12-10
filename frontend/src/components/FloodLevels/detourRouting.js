@@ -715,89 +715,87 @@ function extractRouteRoadsFromSteps(steps, floodRows) {
   return { routeRoads, matchedCorridorOrders }
 }
 
-export async function computeFloodAwareRoute({
+function extractPrimaryViaLabel(steps) {
+  if (!Array.isArray(steps) || steps.length === 0) return 'Direct street route'
+  const byName = new Map()
+  for (const step of steps) {
+    const name = String(step?.name || '').trim()
+    if (!name) continue
+    byName.set(name, (byName.get(name) || 0) + Number(step?.distance ?? 0))
+  }
+  const topNames = Array.from(byName.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 2)
+    .map(([name]) => name)
+  return topNames.length > 0 ? `via ${topNames.join(' & ')}` : 'Direct street route'
+}
+
+function computeLateralWaypoints(originPt, destPt) {
+  const distKm = haversineKm(originPt, destPt)
+  const midLat = (originPt.lat + destPt.lat) / 2
+  const midLng = (originPt.lng + destPt.lng) / 2
+  const cosLat = Math.cos((midLat * Math.PI) / 180) || 1
+  const dLatKm = (destPt.lat - originPt.lat) * 111
+  const dLngKm = (destPt.lng - originPt.lng) * 111 * cosLat
+  const lenKm = Math.hypot(dLatKm, dLngKm) || 1
+
+  const offsetKm = Math.max(0.55, Math.min(1.35, distKm * 0.16))
+  const perpLatKm = (-dLngKm / lenKm) * offsetKm
+  const perpLngKm = (dLatKm / lenKm) * offsetKm
+
+  const dLat = perpLatKm / 111
+  const dLng = perpLngKm / (111 * cosLat)
+
+  return [
+    { lat: midLat + dLat, lng: midLng + dLng },
+    { lat: midLat - dLat, lng: midLng - dLng },
+  ]
+}
+
+async function evaluateRouteCandidate({
+  osrmRoute,
+  fallbackPath,
+  fallbackKm,
+  fallbackMins,
+  originPt,
+  destPt,
   route,
   vehicle,
   floodRows,
   signal,
+  id,
+  includeBypass = true,
 }) {
-  if (!route) return null
-
-  let originCoords = route.originCoords ?? null
-  let destCoords = route.destinationCoords ?? null
-
-  const needsOriginGeocode =
-    !hasLocalCoordMatch(route.origin, originCoords, floodRows) &&
-    Boolean(route.origin?.trim())
-  const needsDestGeocode =
-    !hasLocalCoordMatch(route.destination, destCoords, floodRows) &&
-    Boolean(route.destination?.trim())
-
-  if (needsOriginGeocode || needsDestGeocode) {
-    const [originMatches, destMatches] = await Promise.all([
-      needsOriginGeocode
-        ? searchPlacesMetroManila(route.origin, signal).catch(() => [])
-        : Promise.resolve([]),
-      needsDestGeocode
-        ? searchPlacesMetroManila(route.destination, signal).catch(() => [])
-        : Promise.resolve([]),
-    ])
-    if (originMatches[0]) {
-      originCoords = { lat: originMatches[0].lat, lng: originMatches[0].lng }
-    }
-    if (destMatches[0]) {
-      destCoords = { lat: destMatches[0].lat, lng: destMatches[0].lng }
-    }
-  }
-
-  const originPt = resolveEndpointCoords(
-    route.origin,
-    originCoords,
-    floodRows
-  )
-  const destPt = resolveEndpointCoords(
-    route.destination,
-    destCoords,
-    floodRows
-  )
-
-  let directPath = [
-    [originPt.lat, originPt.lng],
-    [destPt.lat, destPt.lng],
-  ]
-  let directKm = Math.max(1.2, haversineKm(originPt, destPt) * 1.28)
-  let baseMins = Math.max(6, Math.round((directKm / 22) * 60))
+  let directPath = fallbackPath
+  let directKm = fallbackKm
+  let baseMins = fallbackMins
   let routeRoads = []
   let corridorOrderMap = new Map()
+  let turnCount = 2
+  let viaLabel = 'Direct street route'
 
-  try {
-    const osrmSignal = signal
-      ? AbortSignal.any([signal, AbortSignal.timeout(4500)])
-      : AbortSignal.timeout(4500)
-
-    const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${originPt.lng},${originPt.lat};${destPt.lng},${destPt.lat}?overview=full&geometries=geojson&steps=true`
-    const res = await fetch(osrmUrl, { signal: osrmSignal })
-
-    if (res.ok) {
-      const json = await res.json()
-      const osrmRoute = json?.routes?.[0]
-      if (osrmRoute?.geometry?.coordinates?.length > 1) {
-        directPath = osrmRoute.geometry.coordinates.map(([lng, lat]) => [
-          lat,
-          lng,
-        ])
-        directKm = Math.max(0.5, osrmRoute.distance / 1000)
-        baseMins = Math.max(4, Math.round(osrmRoute.duration / 60))
-      }
-      const steps = osrmRoute?.legs?.[0]?.steps
-      if (Array.isArray(steps) && steps.length > 0) {
-        const extracted = extractRouteRoadsFromSteps(steps, floodRows)
-        routeRoads = extracted.routeRoads
-        corridorOrderMap = extracted.matchedCorridorOrders
-      }
+  if (osrmRoute) {
+    if (osrmRoute.geometry?.coordinates?.length > 1) {
+      directPath = osrmRoute.geometry.coordinates.map(([lng, lat]) => [
+        lat,
+        lng,
+      ])
+      directKm = Math.max(0.5, osrmRoute.distance / 1000)
+      baseMins = Math.max(4, Math.round(osrmRoute.duration / 60))
     }
-  } catch {
-    // Offline or timeout: keep geometric fallback path
+    const allSteps = Array.isArray(osrmRoute.legs)
+      ? osrmRoute.legs.flatMap((leg) => leg?.steps || [])
+      : []
+    if (allSteps.length > 0) {
+      turnCount = Math.max(
+        1,
+        allSteps.filter((s) => Number(s?.distance ?? 0) >= 30).length
+      )
+      viaLabel = extractPrimaryViaLabel(allSteps)
+      const extracted = extractRouteRoadsFromSteps(allSteps, floodRows)
+      routeRoads = extracted.routeRoads
+      corridorOrderMap = extracted.matchedCorridorOrders
+    }
   }
 
   const onRouteCorridors = floodRows.filter((c) => {
@@ -818,9 +816,14 @@ export async function computeFloodAwareRoute({
 
   const rainDelayMins = Math.round(directKm * 1.4) + caution.length * 4
   const directFloodAdjustedMins = baseMins + rainDelayMins
+  const easeScore =
+    directFloodAdjustedMins +
+    turnCount * 0.8 +
+    caution.length * 6 +
+    blocked.length * 45
 
   let bypass = null
-  if (blocked.length > 0) {
+  if (includeBypass && blocked.length > 0) {
     const primaryBlocked = blocked[0]
     const bypassMeta = primaryBlocked.bypass
     const extraKm = bypassMeta?.distanceKm ?? 1.8
@@ -828,9 +831,7 @@ export async function computeFloodAwareRoute({
 
     const bypassPoints = bypassMeta?.path?.length
       ? bypassMeta.path
-      : [
-          [primaryBlocked.lat + 0.008, primaryBlocked.lng + 0.008],
-        ]
+      : [[primaryBlocked.lat + 0.008, primaryBlocked.lng + 0.008]]
 
     const viaPoint =
       bypassPoints[Math.floor(bypassPoints.length / 2)] || bypassPoints[0]
@@ -884,13 +885,13 @@ export async function computeFloodAwareRoute({
   }
 
   return {
-    originLabel: route.origin,
-    destLabel: route.destination,
-    originPt,
-    destPt,
+    id,
     directPath,
     directKm: Number(directKm.toFixed(1)),
     directEtaMins: directFloodAdjustedMins,
+    turnCount,
+    viaLabel,
+    easeScore,
     blocked,
     caution,
     onRouteIds: new Set(onRouteCorridors.map((c) => c.id)),
@@ -903,5 +904,208 @@ export async function computeFloodAwareRoute({
         : caution.length > 0
           ? 'caution'
           : 'safe',
+  }
+}
+
+export async function computeFloodAwareRoute({
+  route,
+  vehicle,
+  floodRows,
+  signal,
+}) {
+  if (!route) return null
+
+  let originCoords = route.originCoords ?? null
+  let destCoords = route.destinationCoords ?? null
+
+  const needsOriginGeocode =
+    !hasLocalCoordMatch(route.origin, originCoords, floodRows) &&
+    Boolean(route.origin?.trim())
+  const needsDestGeocode =
+    !hasLocalCoordMatch(route.destination, destCoords, floodRows) &&
+    Boolean(route.destination?.trim())
+
+  if (needsOriginGeocode || needsDestGeocode) {
+    const [originMatches, destMatches] = await Promise.all([
+      needsOriginGeocode
+        ? searchPlacesMetroManila(route.origin, signal).catch(() => [])
+        : Promise.resolve([]),
+      needsDestGeocode
+        ? searchPlacesMetroManila(route.destination, signal).catch(() => [])
+        : Promise.resolve([]),
+    ])
+    if (originMatches[0]) {
+      originCoords = { lat: originMatches[0].lat, lng: originMatches[0].lng }
+    }
+    if (destMatches[0]) {
+      destCoords = { lat: destMatches[0].lat, lng: destMatches[0].lng }
+    }
+  }
+
+  const originPt = resolveEndpointCoords(
+    route.origin,
+    originCoords,
+    floodRows
+  )
+  const destPt = resolveEndpointCoords(
+    route.destination,
+    destCoords,
+    floodRows
+  )
+
+  const fallbackPath = [
+    [originPt.lat, originPt.lng],
+    [destPt.lat, destPt.lng],
+  ]
+  const fallbackKm = Math.max(1.2, haversineKm(originPt, destPt) * 1.28)
+  const fallbackMins = Math.max(6, Math.round((fallbackKm / 22) * 60))
+
+  let osrmCandidates = []
+
+  try {
+    const osrmSignal = signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(4500)])
+      : AbortSignal.timeout(4500)
+
+    const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${originPt.lng},${originPt.lat};${destPt.lng},${destPt.lat}?overview=full&geometries=geojson&steps=true&alternatives=3`
+    const res = await fetch(osrmUrl, { signal: osrmSignal })
+
+    if (res.ok) {
+      const json = await res.json()
+      if (Array.isArray(json?.routes)) {
+        osrmCandidates = json.routes.filter(
+          (r) => r?.geometry?.coordinates?.length > 1
+        )
+      }
+    }
+  } catch {
+    // Offline or timeout: keep geometric fallback path
+  }
+
+  // If OSRM returns only 1 route for trips >= 1.2 km, request lateral alternatives
+  if (osrmCandidates.length === 1 && haversineKm(originPt, destPt) >= 1.2) {
+    const viaPts = computeLateralWaypoints(originPt, destPt)
+    const viaResults = await Promise.allSettled(
+      viaPts.map(async (via) => {
+        const viaSignal = signal
+          ? AbortSignal.any([signal, AbortSignal.timeout(3500)])
+          : AbortSignal.timeout(3500)
+        const url = `https://router.project-osrm.org/route/v1/driving/${originPt.lng},${originPt.lat};${via.lng},${via.lat};${destPt.lng},${destPt.lat}?overview=full&geometries=geojson&steps=true`
+        const res = await fetch(url, { signal: viaSignal })
+        if (!res.ok) return null
+        const json = await res.json()
+        return json?.routes?.[0] || null
+      })
+    )
+    for (const outcome of viaResults) {
+      if (
+        outcome.status === 'fulfilled' &&
+        outcome.value?.geometry?.coordinates?.length > 1
+      ) {
+        osrmCandidates.push(outcome.value)
+      }
+    }
+  }
+
+  const evaluatedCandidates =
+    osrmCandidates.length > 0
+      ? await Promise.all(
+          osrmCandidates.map((osrmRoute, idx) =>
+            evaluateRouteCandidate({
+              osrmRoute,
+              fallbackPath,
+              fallbackKm,
+              fallbackMins,
+              originPt,
+              destPt,
+              route,
+              vehicle,
+              floodRows,
+              signal,
+              id: `alt-${idx}`,
+              includeBypass: idx === 0,
+            })
+          )
+        )
+      : [
+          await evaluateRouteCandidate({
+            osrmRoute: null,
+            fallbackPath,
+            fallbackKm,
+            fallbackMins,
+            originPt,
+            destPt,
+            route,
+            vehicle,
+            floodRows,
+            signal,
+            id: 'alt-0',
+            includeBypass: true,
+          }),
+        ]
+
+  // Deduplicate by viaLabel & near-identical length, filter huge detours (> 2.2x shortest)
+  const minKm = Math.min(...evaluatedCandidates.map((c) => c.directKm))
+  const unique = []
+  for (const cand of evaluatedCandidates) {
+    if (unique.length > 0 && cand.directKm > minKm * 2.2) continue
+    const duplicate = unique.some(
+      (prev) =>
+        prev.viaLabel === cand.viaLabel &&
+        Math.abs(prev.directKm - cand.directKm) <= 0.25
+    )
+    if (!duplicate) {
+      unique.push(cand)
+    }
+  }
+
+  const sorted = unique
+    .toSorted((a, b) => a.easeScore - b.easeScore)
+    .slice(0, 3)
+
+  const hasBlockedAlt = sorted.some((c) => c.status === 'blocked')
+  const best = sorted[0]
+
+  const taggedAlternatives = sorted.map((cand, idx) => {
+    let tagKey = 'routeTagAlternative'
+    if (idx === 0) {
+      tagKey =
+        cand.status !== 'blocked' && hasBlockedAlt
+          ? 'routeTagSafestEasiest'
+          : 'routeTagEasiest'
+    } else if (cand.status === 'blocked') {
+      tagKey = 'routeTagFlooded'
+    } else if (cand.turnCount < best.turnCount) {
+      tagKey = 'routeTagFewestTurns'
+    } else if (cand.directEtaMins < best.directEtaMins) {
+      tagKey = 'routeTagFastest'
+    }
+    return {
+      ...cand,
+      isEasiest: idx === 0,
+      tagKey,
+    }
+  })
+
+  const primary = taggedAlternatives[0]
+
+  return {
+    originLabel: route.origin,
+    destLabel: route.destination,
+    originPt,
+    destPt,
+    directPath: primary.directPath,
+    directKm: primary.directKm,
+    directEtaMins: primary.directEtaMins,
+    turnCount: primary.turnCount,
+    viaLabel: primary.viaLabel,
+    blocked: primary.blocked,
+    caution: primary.caution,
+    onRouteIds: primary.onRouteIds,
+    corridorOrderMap: primary.corridorOrderMap,
+    routeRoads: primary.routeRoads,
+    bypass: primary.bypass,
+    status: primary.status,
+    alternatives: taggedAlternatives,
   }
 }

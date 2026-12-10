@@ -1,24 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { reverseGeocodeCoords } from '../FloodLevels/detourRouting'
+import {
+  reverseGeocodeCoords,
+  searchPlacesMetroManila,
+} from '../FloodLevels/detourRouting'
 import { acquireAccuratePosition } from '../../utils/geolocation'
 import { SpatialUiIcon } from './VehicleIcon'
 import { t } from '../../i18n/translations'
 import './RouteMapPicker.css'
 
 const TILE_OSM = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
-const METRO_CENTER = [14.5995, 121.012]
+const METRO_CENTER = { lat: 14.5995, lng: 121.012 }
 
-function buildPinIcon(role, isReference = false) {
+function buildRefPinIcon(role) {
   const isStart = role === 'origin'
   const letter = isStart ? 'A' : 'B'
   const roleClass = isStart ? 'is-start' : 'is-end'
-  const refClass = isReference ? 'is-ref' : ''
 
   return L.divIcon({
     className: 'rmp-pin-wrap',
-    html: `<div class="rmp-pin-anchor ${roleClass} ${refClass}"><span class="rmp-pin-tag">${letter}</span><span class="rmp-pin-dot" aria-hidden="true"></span></div>`,
+    html: `<div class="rmp-pin-anchor ${roleClass} is-ref"><span class="rmp-pin-tag">${letter}</span><span class="rmp-pin-dot" aria-hidden="true"></span></div>`,
     iconSize: [0, 0],
     iconAnchor: [0, 0],
   })
@@ -39,93 +41,72 @@ export default function RouteMapPicker({
 }) {
   const mapContainerRef = useRef(null)
   const mapRef = useRef(null)
-  const activeMarkerRef = useRef(null)
-  const otherMarkerRef = useRef(null)
+  const previewLineRef = useRef(null)
   const accuracyCircleRef = useRef(null)
   const geocodeAbortRef = useRef(null)
+  const geocodeTimerRef = useRef(null)
+  const searchAbortRef = useRef(null)
+  const searchTimerRef = useRef(null)
   const gpsAbortRef = useRef(null)
 
-  const [pickedCoords, setPickedCoords] = useState(initialCoords)
+  const startingPoint = initialCoords || METRO_CENTER
+
+  const [pickedCoords, setPickedCoords] = useState(startingPoint)
   const [pickedLabel, setPickedLabel] = useState(initialLabel || '')
+  const [isDraggingMap, setIsDraggingMap] = useState(false)
   const [isResolving, setIsResolving] = useState(false)
   const [isGpsBusy, setIsGpsBusy] = useState(false)
   const [statusNote, setStatusNote] = useState('')
+  const [jumpQuery, setJumpQuery] = useState('')
+  const [jumpResults, setJumpResults] = useState([])
 
   const isDark = resolvedTheme === 'dark'
 
-  const placeActivePin = (lat, lng, options = { resolve: true, panZoom: null }) => {
-    const map = mapRef.current
-    if (!map) return
-
-    if (!activeMarkerRef.current) {
-      const marker = L.marker([lat, lng], {
-        draggable: true,
-        icon: buildPinIcon(role, false),
-        zIndexOffset: 900,
-      }).addTo(map)
-
-      marker.on('dragend', () => {
-        const pos = marker.getLatLng()
-        if (accuracyCircleRef.current) {
-          map.removeLayer(accuracyCircleRef.current)
-          accuracyCircleRef.current = null
-        }
-        placeActivePin(pos.lat, pos.lng, { resolve: true, panZoom: null })
-      })
-
-      activeMarkerRef.current = marker
-    } else {
-      activeMarkerRef.current.setLatLng([lat, lng])
-    }
-
-    if (options.panZoom) {
-      const animate =
-        !isLiteMode &&
-        !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      map.setView([lat, lng], options.panZoom, { animate })
-    }
-
-    setPickedCoords({ lat, lng })
-
-    if (!options.resolve) return
-
+  const scheduleReverseGeocode = (lat, lng) => {
+    clearTimeout(geocodeTimerRef.current)
     geocodeAbortRef.current?.abort()
-    const controller = new AbortController()
-    geocodeAbortRef.current = controller
-    setIsResolving(true)
 
-    reverseGeocodeCoords(lat, lng, controller.signal)
-      .then((label) => {
-        if (controller.signal.aborted) return
-        setPickedLabel(label)
-        setIsResolving(false)
-      })
-      .catch(() => {
-        if (controller.signal.aborted) return
-        setPickedLabel(`Location (${lat.toFixed(5)}, ${lng.toFixed(5)})`)
-        setIsResolving(false)
-      })
+    geocodeTimerRef.current = setTimeout(async () => {
+      const controller = new AbortController()
+      geocodeAbortRef.current = controller
+      setIsResolving(true)
+      try {
+        const label = await reverseGeocodeCoords(lat, lng, controller.signal)
+        if (!controller.signal.aborted) {
+          setPickedLabel(label)
+          setIsResolving(false)
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setPickedLabel(`Location (${lat.toFixed(5)}, ${lng.toFixed(5)})`)
+          setIsResolving(false)
+        }
+      }
+    }, 240)
   }
 
-  const placeActivePinRef = useRef(placeActivePin)
+  const updatePreviewLine = (centerLat, centerLng) => {
+    if (!previewLineRef.current || !otherCoords) return
+    previewLineRef.current.setLatLngs([
+      [centerLat, centerLng],
+      [otherCoords.lat, otherCoords.lng],
+    ])
+  }
+
+  const handlersRef = useRef(null)
   useEffect(() => {
-    placeActivePinRef.current = placeActivePin
+    handlersRef.current = { scheduleReverseGeocode, updatePreviewLine }
   })
 
-  // Initialize Leaflet 1:1 map inside dialog
+  // Initialize Grab/MoveIt style map where the center crosshair stays locked
   useEffect(() => {
     const el = mapContainerRef.current
     if (!el || mapRef.current) return
 
-    const startCenter = initialCoords
-      ? [initialCoords.lat, initialCoords.lng]
-      : otherCoords
-        ? [otherCoords.lat, otherCoords.lng]
-        : METRO_CENTER
-    const startZoom = initialCoords ? 17 : otherCoords ? 14 : 12
+    const startZoom = initialCoords ? 17 : otherCoords ? 14 : 13
 
     const map = L.map(el, {
-      center: startCenter,
+      center: [startingPoint.lat, startingPoint.lng],
       zoom: startZoom,
       zoomControl: true,
       preferCanvas: true,
@@ -156,51 +137,77 @@ export default function RouteMapPicker({
       Number.isFinite(otherCoords.lat) &&
       Number.isFinite(otherCoords.lng)
     ) {
-      otherMarkerRef.current = L.marker([otherCoords.lat, otherCoords.lng], {
+      L.marker([otherCoords.lat, otherCoords.lng], {
         interactive: false,
-        icon: buildPinIcon(otherRole, true),
+        icon: buildRefPinIcon(otherRole),
         zIndexOffset: 400,
       }).addTo(map)
+
+      previewLineRef.current = L.polyline(
+        [
+          [startingPoint.lat, startingPoint.lng],
+          [otherCoords.lat, otherCoords.lng],
+        ],
+        {
+          color: role === 'origin' ? '#2563eb' : '#dc2626',
+          weight: 2.5,
+          opacity: 0.65,
+          dashArray: '5 6',
+        }
+      ).addTo(map)
     }
 
     if (
       initialCoords &&
-      Number.isFinite(initialCoords.lat) &&
-      Number.isFinite(initialCoords.lng)
+      role === 'origin' &&
+      Number.isFinite(accuracyM) &&
+      accuracyM > 0
     ) {
-      mapRef.current = map
-      placeActivePinRef.current(initialCoords.lat, initialCoords.lng, {
-        resolve: !initialLabel,
-        panZoom: null,
-      })
-
-      if (role === 'origin' && Number.isFinite(accuracyM) && accuracyM > 0) {
-        accuracyCircleRef.current = L.circle(
-          [initialCoords.lat, initialCoords.lng],
-          {
-            radius: Math.min(accuracyM, 5000),
-            color: '#1d4ed8',
-            weight: 1.5,
-            fillColor: '#1d4ed8',
-            fillOpacity: 0.1,
-            interactive: false,
-          }
-        ).addTo(map)
-      }
-    } else {
-      mapRef.current = map
+      accuracyCircleRef.current = L.circle(
+        [initialCoords.lat, initialCoords.lng],
+        {
+          radius: Math.min(accuracyM, 5000),
+          color: '#2563eb',
+          weight: 1.5,
+          fillColor: '#2563eb',
+          fillOpacity: 0.08,
+          interactive: false,
+        }
+      ).addTo(map)
     }
 
+    mapRef.current = map
+
+    map.on('movestart', () => {
+      setIsDraggingMap(true)
+      clearTimeout(geocodeTimerRef.current)
+      geocodeAbortRef.current?.abort()
+    })
+
+    map.on('move', () => {
+      const center = map.getCenter()
+      handlersRef.current?.updatePreviewLine(center.lat, center.lng)
+    })
+
+    map.on('moveend', () => {
+      setIsDraggingMap(false)
+      const center = map.getCenter()
+      setPickedCoords({ lat: center.lat, lng: center.lng })
+      handlersRef.current?.updatePreviewLine(center.lat, center.lng)
+      handlersRef.current?.scheduleReverseGeocode(center.lat, center.lng)
+    })
+
+    // Tapping a spot smoothly centers that exact coordinate under the fixed pin
     map.on('click', (e) => {
       if (accuracyCircleRef.current) {
         map.removeLayer(accuracyCircleRef.current)
         accuracyCircleRef.current = null
       }
       setStatusNote('')
-      placeActivePinRef.current(e.latlng.lat, e.latlng.lng, {
-        resolve: true,
-        panZoom: null,
-      })
+      const animate =
+        !isLiteMode &&
+        !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      map.panTo(e.latlng, { animate })
     })
 
     const resizeObserver = new ResizeObserver(() => {
@@ -210,21 +217,67 @@ export default function RouteMapPicker({
 
     const rafId = requestAnimationFrame(() => {
       map.invalidateSize()
+      if (!initialLabel) {
+        handlersRef.current?.scheduleReverseGeocode(
+          startingPoint.lat,
+          startingPoint.lng
+        )
+      }
     })
 
     return () => {
       cancelAnimationFrame(rafId)
       resizeObserver.disconnect()
+      clearTimeout(geocodeTimerRef.current)
+      clearTimeout(searchTimerRef.current)
       geocodeAbortRef.current?.abort()
+      searchAbortRef.current?.abort()
       gpsAbortRef.current?.abort()
       map.remove()
       mapRef.current = null
-      activeMarkerRef.current = null
-      otherMarkerRef.current = null
+      previewLineRef.current = null
       accuracyCircleRef.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  const handleJumpSearchChange = (e) => {
+    const val = e.target.value
+    setJumpQuery(val)
+    clearTimeout(searchTimerRef.current)
+    searchAbortRef.current?.abort()
+
+    if (val.trim().length < 3) {
+      setJumpResults([])
+      return
+    }
+
+    searchTimerRef.current = setTimeout(async () => {
+      const controller = new AbortController()
+      searchAbortRef.current = controller
+      const results = await searchPlacesMetroManila(val, controller.signal)
+      if (!controller.signal.aborted) {
+        setJumpResults(results)
+      }
+    }, 300)
+  }
+
+  const handleSelectJumpResult = (item) => {
+    setJumpQuery(item.label)
+    setJumpResults([])
+    setPickedLabel(item.label)
+    setStatusNote('')
+    const map = mapRef.current
+    if (!map) return
+    if (accuracyCircleRef.current) {
+      map.removeLayer(accuracyCircleRef.current)
+      accuracyCircleRef.current = null
+    }
+    const animate =
+      !isLiteMode &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    map.setView([item.lat, item.lng], 17, { animate })
+  }
 
   const handlePickerGps = async () => {
     gpsAbortRef.current?.abort()
@@ -249,18 +302,19 @@ export default function RouteMapPicker({
         }
         accuracyCircleRef.current = L.circle([pos.lat, pos.lng], {
           radius: Math.min(pos.accuracy, 5000),
-          color: '#1d4ed8',
+          color: '#2563eb',
           weight: 1.5,
-          fillColor: '#1d4ed8',
-          fillOpacity: 0.1,
+          fillColor: '#2563eb',
+          fillOpacity: 0.08,
           interactive: false,
         }).addTo(map)
+
+        const animate =
+          !isLiteMode &&
+          !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        map.setView([pos.lat, pos.lng], pos.isCoarse ? 15 : 18, { animate })
       }
 
-      placeActivePin(pos.lat, pos.lng, {
-        resolve: true,
-        panZoom: pos.isCoarse ? 14 : 17,
-      })
       setStatusNote(
         pos.isCoarse
           ? t(lang, 'gpsAccuracyCoarse', { m: pos.accuracy })
@@ -293,47 +347,108 @@ export default function RouteMapPicker({
     })
   }
 
+  const isStartRole = role === 'origin'
+  const floatingPillText = isDraggingMap
+    ? t(lang, 'pickerMovingPin')
+    : isResolving
+      ? t(lang, 'pickerResolving')
+      : pickedLabel || t(lang, 'pickerTapPrompt')
+
   return (
     <div className={`rmp-shell ${isDark ? 'is-dark' : ''}`}>
       <div className="rmp-toolbar">
         <div className="rmp-toolbar-copy">
           <strong className="rmp-title">
-            {role === 'origin'
+            {isStartRole
               ? t(lang, 'pickerTitleOrigin')
               : t(lang, 'pickerTitleDest')}
           </strong>
           <span className="rmp-sub">{t(lang, 'pickerSub')}</span>
         </div>
+      </div>
+
+      {/* Quick Landmark / Street Jump Search inside Pin Picker */}
+      <div className="rmp-search-wrap">
+        <SpatialUiIcon name="search" className="rmp-search-icon" />
+        <input
+          type="text"
+          value={jumpQuery}
+          onChange={handleJumpSearchChange}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && jumpResults.length > 0) {
+              e.stopPropagation()
+              setJumpResults([])
+            }
+          }}
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder={t(lang, 'pickerSearchPlaceholder')}
+          className="rmp-search-input"
+          aria-label={t(lang, 'pickerSearchPlaceholder')}
+        />
+        {jumpResults.length > 0 && (
+          <div className="rmp-jump-results" role="list">
+            {jumpResults.map((item) => (
+              <button
+                key={`${item.label}-${item.lat}-${item.lng}`}
+                type="button"
+                className="rmp-jump-item"
+                onClick={() => handleSelectJumpResult(item)}
+              >
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Grab / Angkas / MoveIt Center-Locked Pinpoint Stage */}
+      <div className="rmp-map-stage">
+        <div
+          ref={mapContainerRef}
+          className="rmp-map-canvas"
+          role="region"
+          aria-label={
+            isStartRole
+              ? t(lang, 'pickerTitleOrigin')
+              : t(lang, 'pickerTitleDest')
+          }
+        />
+
+        <div
+          className={`rmp-center-pin ${isStartRole ? 'is-start' : 'is-end'} ${
+            isDraggingMap ? 'is-lifted' : ''
+          }`}
+          aria-hidden="true"
+        >
+          <span className="rmp-pin-pill">{floatingPillText}</span>
+          <span className="rmp-pin-head">{isStartRole ? 'A' : 'B'}</span>
+          <span className="rmp-pin-stem" />
+          <span className="rmp-pin-shadow" />
+          <span className="rmp-ground-dot" />
+        </div>
 
         <button
           type="button"
-          className="route-geo-btn"
+          className="rmp-float-gps-btn"
           onClick={handlePickerGps}
           disabled={isGpsBusy}
+          aria-label={t(lang, 'pickerMyGps')}
+          title={t(lang, 'pickerMyGps')}
         >
-          <SpatialUiIcon name="locate" className="route-geo-icon" />
+          <SpatialUiIcon name="locate" className="rmp-float-gps-icon" />
           <span>{isGpsBusy ? t(lang, 'locating') : t(lang, 'pickerMyGps')}</span>
         </button>
       </div>
 
-      <div
-        ref={mapContainerRef}
-        className="rmp-map-canvas"
-        role="region"
-        aria-label={
-          role === 'origin'
-            ? t(lang, 'pickerTitleOrigin')
-            : t(lang, 'pickerTitleDest')
-        }
-      />
-
       <div className="rmp-readout" aria-live="polite">
         <div className="rmp-readout-row">
           <span
-            className={`rmp-badge ${role === 'origin' ? 'is-start' : 'is-end'}`}
+            className={`rmp-badge ${isStartRole ? 'is-start' : 'is-end'}`}
             aria-hidden="true"
           >
-            {role === 'origin' ? 'A' : 'B'}
+            {isStartRole ? 'A' : 'B'}
           </span>
           <div className="rmp-readout-text">
             <strong className="rmp-address">
@@ -363,9 +478,11 @@ export default function RouteMapPicker({
           type="button"
           className="spatial-btn-confirm"
           onClick={handleUseLocation}
-          disabled={!pickedCoords || isResolving}
+          disabled={!pickedCoords}
         >
-          {t(lang, 'pickerUseLocation')}
+          {isStartRole
+            ? t(lang, 'pickerConfirmStart')
+            : t(lang, 'pickerConfirmEnd')}
         </button>
       </div>
     </div>

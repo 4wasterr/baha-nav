@@ -172,6 +172,8 @@ function FloodMapPanel({
   vehicle,
   route = null,
   routePlan,
+  selectedAltIndex = 0,
+  onSelectAlternative = null,
   onUpdateRoute = null,
   onFocusEndpointRole = null,
   hydrology = null,
@@ -191,6 +193,7 @@ function FloodMapPanel({
   const destMarkerRef = useRef(null)
   const routeBoundsRef = useRef(null)
   const pickAbortRef = useRef(null)
+  const pickTimerRef = useRef(null)
 
   const [isRadarEnabled, setIsRadarEnabled] = useState(() => !isLiteMode)
   const [radarData, setRadarData] = useState(null)
@@ -198,6 +201,9 @@ function FloodMapPanel({
   const [isRadarPlaying, setIsRadarPlaying] = useState(false)
   const [pickRole, setPickRole] = useState(null)
   const [isResolvingPick, setIsResolvingPick] = useState(false)
+  const [isDraggingPick, setIsDraggingPick] = useState(false)
+  const [pickCenterCoords, setPickCenterCoords] = useState(null)
+  const [pickCenterLabel, setPickCenterLabel] = useState('')
 
   const isDark = resolvedTheme === 'dark'
 
@@ -427,6 +433,11 @@ function FloodMapPanel({
     }
   }, [hydrology, isDark])
 
+  const onSelectAltRef = useRef(onSelectAlternative)
+  useEffect(() => {
+    onSelectAltRef.current = onSelectAlternative
+  }, [onSelectAlternative])
+
   // Sync route, safe dry detour bypass polylines, and bold A/B Start & Endpoint pins
   useEffect(() => {
     const group = routeLayerRef.current
@@ -438,6 +449,28 @@ function FloodMapPanel({
     routeBoundsRef.current = null
 
     if (!routePlan) return
+
+    const onSelectAlt = (idx) => {
+      onSelectAltRef.current?.(idx)
+    }
+
+    // Draw non-selected alternative routes underneath so users can compare or click to switch
+    if (Array.isArray(routePlan.alternatives) && routePlan.alternatives.length > 1) {
+      routePlan.alternatives.forEach((alt, idx) => {
+        if (idx === selectedAltIndex || !alt?.directPath?.length) return
+        const altLine = L.polyline(alt.directPath, {
+          color: isDark ? '#94a3b8' : '#64748b',
+          weight: 4,
+          opacity: 0.55,
+          dashArray: '6 6',
+        }).addTo(group)
+        altLine.bindTooltip(
+          `${alt.viaLabel} · ${alt.directKm} km · ${alt.directEtaMins} min`,
+          { sticky: true }
+        )
+        altLine.on('click', () => onSelectAlt(idx))
+      })
+    }
 
     const directColor =
       routePlan.status === 'blocked'
@@ -559,7 +592,7 @@ function FloodMapPanel({
         maxZoom: 16,
       })
     }
-  }, [routePlan, route, isDark, isLiteMode])
+  }, [routePlan, route, selectedAltIndex, isDark, isLiteMode])
 
   // Sync hospital ER markers when Emergency Ambulance mode is active
   useEffect(() => {
@@ -629,82 +662,76 @@ function FloodMapPanel({
     }
   }, [focusedTarget, isLiteMode])
 
-  const routeRef = useRef(route)
-  const routePlanRef = useRef(routePlan)
-  const onUpdateRouteRef = useRef(onUpdateRoute)
-  useEffect(() => {
-    routeRef.current = route
-    routePlanRef.current = routePlan
-    onUpdateRouteRef.current = onUpdateRoute
-  }, [route, routePlan, onUpdateRoute])
-
-  // Direct manual Pin A / Pin B map-tap handler
+  // Grab / MoveIt style center-locked pinpoint mode for Pin A / Pin B
   useEffect(() => {
     const map = mapRef.current
     if (!map || !pickRole) return undefined
 
-    const handleMapClick = async (e) => {
-      const { lat, lng } = e.latlng
-      const currentRole = pickRole
-
+    const handleMoveStart = () => {
+      setIsDraggingPick(true)
+      clearTimeout(pickTimerRef.current)
       pickAbortRef.current?.abort()
-      const controller = new AbortController()
-      pickAbortRef.current = controller
-      setIsResolvingPick(true)
+    }
 
-      let label = `Location (${lat.toFixed(5)}, ${lng.toFixed(5)})`
-      try {
-        label = await reverseGeocodeCoords(lat, lng, controller.signal)
-      } catch {
-        // Fallback label already initialized
-      }
-      if (controller.signal.aborted) return
+    const handleMoveEnd = () => {
+      setIsDraggingPick(false)
+      const center = map.getCenter()
+      setPickCenterCoords({ lat: center.lat, lng: center.lng })
 
-      const baseRoute = routeRef.current || {}
-      const plan = routePlanRef.current
-      const fallbackOriginCoords =
-        baseRoute.originCoords || plan?.originPt || null
-      const fallbackDestCoords =
-        baseRoute.destinationCoords || plan?.destPt || null
+      clearTimeout(pickTimerRef.current)
+      pickAbortRef.current?.abort()
+      pickTimerRef.current = setTimeout(async () => {
+        const controller = new AbortController()
+        pickAbortRef.current = controller
+        setIsResolvingPick(true)
+        let label = `Location (${center.lat.toFixed(5)}, ${center.lng.toFixed(5)})`
+        try {
+          label = await reverseGeocodeCoords(
+            center.lat,
+            center.lng,
+            controller.signal
+          )
+        } catch {
+          // Keep fallback label
+        }
+        if (!controller.signal.aborted) {
+          setPickCenterLabel(label)
+          setIsResolvingPick(false)
+        }
+      }, 240)
+    }
 
-      const nextRoute =
-        currentRole === 'origin'
-          ? {
-              ...baseRoute,
-              origin: label,
-              originCoords: { lat, lng },
-              destination: baseRoute.destination || plan?.destLabel || '',
-              destinationCoords: fallbackDestCoords,
-            }
-          : {
-              ...baseRoute,
-              origin: baseRoute.origin || plan?.originLabel || '',
-              originCoords: fallbackOriginCoords,
-              destination: label,
-              destinationCoords: { lat, lng },
-            }
-
-      onUpdateRouteRef.current?.(nextRoute)
-      setIsResolvingPick(false)
-      setPickRole(null)
+    const handleMapClick = (e) => {
+      const animate =
+        !isLiteMode &&
+        !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      map.panTo(e.latlng, { animate })
     }
 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
+        clearTimeout(pickTimerRef.current)
         pickAbortRef.current?.abort()
+        setIsDraggingPick(false)
         setIsResolvingPick(false)
         setPickRole(null)
       }
     }
 
+    map.on('movestart', handleMoveStart)
+    map.on('moveend', handleMoveEnd)
     map.on('click', handleMapClick)
     window.addEventListener('keydown', handleKeyDown)
 
     return () => {
+      clearTimeout(pickTimerRef.current)
+      pickAbortRef.current?.abort()
+      map.off('movestart', handleMoveStart)
+      map.off('moveend', handleMoveEnd)
       map.off('click', handleMapClick)
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [pickRole])
+  }, [pickRole, isLiteMode])
 
   const activeFrame = radarData?.frames?.[radarFrameIdx]
   const radarTimeLabel = activeFrame?.time
@@ -719,9 +746,78 @@ function FloodMapPanel({
   const activeDestLabel = routePlan?.destLabel || route?.destination
 
   const togglePickRole = (role) => {
+    clearTimeout(pickTimerRef.current)
     pickAbortRef.current?.abort()
+    setIsDraggingPick(false)
     setIsResolvingPick(false)
-    setPickRole((prev) => (prev === role ? null : role))
+
+    if (pickRole === role) {
+      setPickRole(null)
+      return
+    }
+
+    const map = mapRef.current
+    const targetPt = role === 'origin' ? routePlan?.originPt : routePlan?.destPt
+    const targetLabel =
+      role === 'origin' ? activeOriginLabel || '' : activeDestLabel || ''
+
+    if (map && targetPt) {
+      const animate = shouldAnimatePan()
+      map.setView([targetPt.lat, targetPt.lng], Math.max(map.getZoom(), 16), {
+        animate,
+      })
+      setPickCenterCoords({ lat: targetPt.lat, lng: targetPt.lng })
+    } else if (map) {
+      const c = map.getCenter()
+      setPickCenterCoords({ lat: c.lat, lng: c.lng })
+    }
+
+    setPickCenterLabel(targetLabel)
+    setPickRole(role)
+  }
+
+  const handleConfirmMapPick = () => {
+    const map = mapRef.current
+    const coords =
+      pickCenterCoords ||
+      (map
+        ? { lat: map.getCenter().lat, lng: map.getCenter().lng }
+        : null)
+    if (!coords || !pickRole) return
+
+    const finalLabel =
+      pickCenterLabel.trim() ||
+      `Location (${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)})`
+
+    const baseRoute = route || {}
+    const fallbackOriginCoords =
+      baseRoute.originCoords || routePlan?.originPt || null
+    const fallbackDestCoords =
+      baseRoute.destinationCoords || routePlan?.destPt || null
+
+    const nextRoute =
+      pickRole === 'origin'
+        ? {
+            ...baseRoute,
+            origin: finalLabel,
+            originCoords: coords,
+            destination: baseRoute.destination || routePlan?.destLabel || '',
+            destinationCoords: fallbackDestCoords,
+          }
+        : {
+            ...baseRoute,
+            origin: baseRoute.origin || routePlan?.originLabel || '',
+            originCoords: fallbackOriginCoords,
+            destination: finalLabel,
+            destinationCoords: coords,
+          }
+
+    onUpdateRoute?.(nextRoute)
+    clearTimeout(pickTimerRef.current)
+    pickAbortRef.current?.abort()
+    setIsDraggingPick(false)
+    setIsResolvingPick(false)
+    setPickRole(null)
   }
 
   return (
@@ -804,32 +900,79 @@ function FloodMapPanel({
           aria-live="polite"
         >
           <span>
-            {isResolvingPick
-              ? t(lang, 'pickerResolving')
-              : pickRole === 'origin'
-                ? t(lang, 'mapPickBannerOrigin')
-                : t(lang, 'mapPickBannerDest')}
+            {isDraggingPick
+              ? t(lang, 'pickerMovingPin')
+              : isResolvingPick
+                ? t(lang, 'pickerResolving')
+                : pickCenterLabel
+                  ? `${pickRole === 'origin' ? 'A' : 'B'}: ${pickCenterLabel}`
+                  : pickRole === 'origin'
+                    ? t(lang, 'mapPickBannerOrigin')
+                    : t(lang, 'mapPickBannerDest')}
           </span>
-          <button
-            type="button"
-            className="fmap-pick-cancel-btn"
-            onClick={() => {
-              pickAbortRef.current?.abort()
-              setIsResolvingPick(false)
-              setPickRole(null)
-            }}
-          >
-            {t(lang, 'cancelPickBtn')}
-          </button>
+          <div className="fmap-pick-banner-actions">
+            <button
+              type="button"
+              className={`fmap-pin-confirm-btn ${
+                pickRole === 'dest' ? 'is-end' : ''
+              }`}
+              onClick={handleConfirmMapPick}
+            >
+              {pickRole === 'origin'
+                ? t(lang, 'confirmPinStart')
+                : t(lang, 'confirmPinEnd')}
+            </button>
+            <button
+              type="button"
+              className="fmap-pick-cancel-btn"
+              onClick={() => {
+                clearTimeout(pickTimerRef.current)
+                pickAbortRef.current?.abort()
+                setIsDraggingPick(false)
+                setIsResolvingPick(false)
+                setPickRole(null)
+              }}
+            >
+              {t(lang, 'cancelPickBtn')}
+            </button>
+          </div>
         </div>
       )}
 
-      <div
-        ref={containerRef}
-        className={`flood-map-canvas ${pickRole ? 'is-picking' : ''}`}
-        role="region"
-        aria-label="Metro Manila live flood and rainfall radar map"
-      />
+      <div className="fmap-canvas-stage">
+        <div
+          ref={containerRef}
+          className={`flood-map-canvas ${pickRole ? 'is-picking' : ''}`}
+          role="region"
+          aria-label="Metro Manila live flood and rainfall radar map"
+        />
+
+        {pickRole && (
+          <div
+            className={`fmap-center-pin ${
+              pickRole === 'dest' ? 'is-end' : 'is-start'
+            } ${isDraggingPick ? 'is-lifted' : ''}`}
+            aria-hidden="true"
+          >
+            <span className="fmap-center-pill">
+              {isDraggingPick
+                ? t(lang, 'pickerMovingPin')
+                : isResolvingPick
+                  ? t(lang, 'pickerResolving')
+                  : pickCenterLabel ||
+                    (pickRole === 'origin'
+                      ? t(lang, 'mapPickBannerOrigin')
+                      : t(lang, 'mapPickBannerDest'))}
+            </span>
+            <span className="fmap-center-head">
+              {pickRole === 'origin' ? 'A' : 'B'}
+            </span>
+            <span className="fmap-center-stem" />
+            <span className="fmap-center-shadow" />
+            <span className="fmap-center-ground-dot" />
+          </div>
+        )}
+      </div>
 
       <section
         className="flood-map-legend"
