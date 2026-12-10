@@ -10,6 +10,7 @@ import {
   t,
   translateDepthLabel,
   translatePassability,
+  translateTrafficLevel,
 } from '../../i18n/translations'
 import './FloodMapPanel.css'
 
@@ -42,7 +43,7 @@ function riverColor(riskLevel, isDark) {
   return isDark ? '#38bdf8' : '#0284c7'
 }
 
-function buildCorridorPopupNode(row, passability, depthLabel) {
+function buildCorridorPopupNode(row, passability, depthLabel, trafficLabel = '') {
   const wrap = document.createElement('div')
   wrap.className = 'fmap-popup'
 
@@ -59,6 +60,13 @@ function buildCorridorPopupNode(row, passability, depthLabel) {
   depth.className = 'fmap-popup-metric'
   depth.textContent = `${row.waterDepthCm} cm · ${depthLabel} · ${passability.label}`
   wrap.appendChild(depth)
+
+  if (trafficLabel) {
+    const trafficLine = document.createElement('div')
+    trafficLine.className = 'fmap-popup-sub'
+    trafficLine.textContent = `Traffic: ${trafficLabel}`
+    wrap.appendChild(trafficLine)
+  }
 
   if (row.bypass?.note && passability.status === 'impassable') {
     const bypass = document.createElement('div')
@@ -165,6 +173,7 @@ function FloodMapPanel({
   route = null,
   routePlan,
   onUpdateRoute = null,
+  onFocusEndpointRole = null,
   hydrology = null,
   resolvedTheme = 'light',
   lang = 'en',
@@ -363,7 +372,15 @@ function FloodMapPanel({
       )
       const color = statusColor(rawPass.status, isDark)
       const depthLabel = translateDepthLabel(lang, row.depthLabel)
-      const popupNode = buildCorridorPopupNode(row, pass, depthLabel)
+      const trafficLabel = row.traffic?.level
+        ? translateTrafficLevel(lang, row.traffic.level)
+        : ''
+      const popupNode = buildCorridorPopupNode(
+        row,
+        pass,
+        depthLabel,
+        trafficLabel
+      )
 
       if (Array.isArray(row.path) && row.path.length > 1) {
         const line = L.polyline(row.path, {
@@ -537,8 +554,9 @@ function FloodMapPanel({
       const reduce =
         isLiteMode ||
         window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      map.fitBounds(bounds.pad(0.24), {
+      map.fitBounds(bounds.pad(0.18), {
         animate: !reduce,
+        maxZoom: 16,
       })
     }
   }, [routePlan, route, isDark, isLiteMode])
@@ -575,7 +593,7 @@ function FloodMapPanel({
     const animate = shouldAnimatePan()
 
     if (role === 'fit' && routeBoundsRef.current?.isValid()) {
-      map.fitBounds(routeBoundsRef.current.pad(0.24), { animate })
+      map.fitBounds(routeBoundsRef.current.pad(0.18), { animate, maxZoom: 16 })
       return
     }
 
@@ -583,8 +601,11 @@ function FloodMapPanel({
     const marker = role === 'origin' ? originMarkerRef.current : destMarkerRef.current
     if (!pt) return
 
-    map.setView([pt.lat, pt.lng], 15, { animate })
+    map.setView([pt.lat, pt.lng], 16, { animate })
     marker?.openPopup()
+    if (role === 'origin' || role === 'dest') {
+      onFocusEndpointRole?.(role)
+    }
   }
 
   // Pan to focused corridor, river basin, hospital, or route endpoint

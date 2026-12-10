@@ -175,7 +175,16 @@ export const TRANSLATIONS = {
     colWaterLevel: 'Water Level',
     colTrend: 'Trend',
     colForVehicle: 'For {name}',
+    colTraffic: 'Traffic Forecast',
     colAdvisory: 'Advisory',
+    trafficForecastLabel: 'Traffic Forecast',
+    trafficLight: 'Light Traffic',
+    trafficModerate: 'Moderate Traffic',
+    trafficHeavy: 'Heavy Traffic',
+    trafficNextHour: 'Next 1h: {tier}',
+    cardBadgeStart: 'A · Start Point',
+    cardBadgeEnd: 'B · End Point',
+    cardBadgeBoth: 'A–B · Start & End',
     onRoute: 'On Route',
     routeRoadTag: 'Route Road',
     kmFromStart: '{km} km from A',
@@ -431,7 +440,16 @@ export const TRANSLATIONS = {
     colWaterLevel: 'Lalim ng Tubig',
     colTrend: 'Daloy',
     colForVehicle: 'Para sa {name}',
+    colTraffic: 'Lagay ng Trapiko',
     colAdvisory: 'Abiso',
+    trafficForecastLabel: 'Taya ng Trapiko',
+    trafficLight: 'Maluwag ang Trapiko',
+    trafficModerate: 'Katamtamang Trapiko',
+    trafficHeavy: 'Mabigat ang Trapiko',
+    trafficNextHour: 'Susunod na 1h: {tier}',
+    cardBadgeStart: 'A · Simula',
+    cardBadgeEnd: 'B · Destinasyon',
+    cardBadgeBoth: 'A–B · Simula at Dulo',
     onRoute: 'Nasa Ruta',
     routeRoadTag: 'Daang Dadaanan',
     kmFromStart: '{km} km mula A',
@@ -567,4 +585,10 @@ export function translatePassability(lang, passability, waterDepthCm, maxSafeCm)
     label: 'Hindi Madaanan',
     detail: `+${waterDepthCm - maxSafeCm} cm lampas sa limit`,
   }
+}
+
+export function translateTrafficLevel(lang, level) {
+  if (level === 'heavy') return t(lang, 'trafficHeavy')
+  if (level === 'moderate') return t(lang, 'trafficModerate')
+  return t(lang, 'trafficLight')
 }

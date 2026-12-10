@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import RainCanvas from '../LandingPage/RainCanvas'
 import VehicleIcon, { SpatialUiIcon } from '../LandingPage/VehicleIcon'
 import {
@@ -14,6 +14,10 @@ import {
   minDistToPolylineKm,
 } from './detourRouting'
 import { estimateSingleCorridorFromHydrology } from './liveHydrologyClient'
+import {
+  estimateRouteTraffic,
+  estimateStreetTraffic,
+} from './trafficForecast'
 import FloodMapPanel from './FloodMapPanel'
 import LiveHydrologyPanel from './LiveHydrologyPanel'
 import EmergencyDispatchPanel from './EmergencyDispatchPanel'
@@ -22,6 +26,7 @@ import {
   t,
   translateDepthLabel,
   translatePassability,
+  translateTrafficLevel,
   translateTrend,
 } from '../../i18n/translations'
 import './StreetFloodPage.css'
@@ -113,7 +118,13 @@ export default function StreetFloodPage({
   const [viewMode, setViewMode] = useState('split')
   const [routePlan, setRoutePlan] = useState(null)
   const [focusedTarget, setFocusedTarget] = useState(null)
+  const [activeEndpointFocus, setActiveEndpointFocus] = useState(null)
   const [commuterOverride, setCommuterOverride] = useState(null)
+
+  const workspaceRef = useRef(null)
+  const startCardRef = useRef(null)
+  const endCardRef = useRef(null)
+  const lastAutoFocusedKeyRef = useRef('')
 
   const searchId = useId()
   const areaId = useId()
@@ -204,10 +215,15 @@ export default function StreetFloodPage({
         : corridorOrderMap?.has(row.id)
           ? corridorOrderMap.get(row.id)
           : null
+      const traffic = estimateStreetTraffic(
+        { ...row, passability: rawPass },
+        liveHydrology
+      )
 
       return {
         ...row,
         passability: localizedPass,
+        traffic,
         onRoute,
         distFromStartKm,
         distFromDestKm,
@@ -215,7 +231,28 @@ export default function StreetFloodPage({
         routeOrder,
       }
     })
-  }, [combinedRows, vehicle.maxSafeCm, route, lang, activeRoutePlan])
+  }, [combinedRows, vehicle.maxSafeCm, route, lang, activeRoutePlan, liveHydrology])
+
+  const closestEndpointFallbackIds = useMemo(() => {
+    if (!activeRoutePlan?.originPt || !activeRoutePlan?.destPt || evaluatedRows.length === 0) {
+      return new Set()
+    }
+    let bestStartId = null
+    let bestStartDist = Infinity
+    let bestEndId = null
+    let bestEndDist = Infinity
+    for (const row of evaluatedRows) {
+      if (row.distFromStartKm != null && row.distFromStartKm < bestStartDist) {
+        bestStartDist = row.distFromStartKm
+        bestStartId = row.id
+      }
+      if (row.distFromDestKm != null && row.distFromDestKm < bestEndDist) {
+        bestEndDist = row.distFromDestKm
+        bestEndId = row.id
+      }
+    }
+    return new Set([bestStartId, bestEndId].filter(Boolean))
+  }, [activeRoutePlan, evaluatedRows])
 
   const scopedRows = useMemo(() => {
     if (
@@ -229,6 +266,7 @@ export default function StreetFloodPage({
 
     const nearby = evaluatedRows.filter((row) => {
       if (row.isRouteRoad || row.onRoute) return true
+      if (closestEndpointFallbackIds.has(row.id)) return true
       if (row.distFromStartKm != null && row.distFromStartKm <= 4.5) return true
       if (row.distFromDestKm != null && row.distFromDestKm <= 4.5) return true
       if (row.distToRouteKm != null && row.distToRouteKm <= 3.0) return true
@@ -253,7 +291,69 @@ export default function StreetFloodPage({
         return minA - minB
       })
       .slice(0, 5)
-  }, [route, effectiveScope, areaFilter, searchQuery, evaluatedRows, routeAreaNames])
+  }, [
+    route,
+    effectiveScope,
+    areaFilter,
+    searchQuery,
+    evaluatedRows,
+    routeAreaNames,
+    closestEndpointFallbackIds,
+  ])
+
+  const routeEndpointRowIds = useMemo(() => {
+    if (!route || scopedRows.length === 0) {
+      return { startId: null, endId: null }
+    }
+
+    const pickClosest = (distKey) => {
+      const routeCandidates = scopedRows.filter(
+        (r) =>
+          (r.onRoute || r.isRouteRoad) &&
+          r[distKey] != null &&
+          r[distKey] <= 3.0
+      )
+      const pool = routeCandidates.length > 0 ? routeCandidates : scopedRows
+      let bestId = null
+      let bestDist = Infinity
+      for (const row of pool) {
+        const d = row[distKey] ?? Infinity
+        if (d < bestDist) {
+          bestDist = d
+          bestId = row.id
+        }
+      }
+      return bestId
+    }
+
+    return {
+      startId: pickClosest('distFromStartKm'),
+      endId: pickClosest('distFromDestKm'),
+    }
+  }, [route, scopedRows])
+
+  const routeTraffic = useMemo(
+    () => estimateRouteTraffic(activeRoutePlan, evaluatedRows, liveHydrology),
+    [activeRoutePlan, evaluatedRows, liveHydrology]
+  )
+
+  useEffect(() => {
+    if (!activeRoutePlan?.originPt || !activeRoutePlan?.destPt) return undefined
+    const routeKey = `${activeRoutePlan.originPt.lat.toFixed(4)},${activeRoutePlan.originPt.lng.toFixed(4)}->${activeRoutePlan.destPt.lat.toFixed(4)},${activeRoutePlan.destPt.lng.toFixed(4)}`
+    if (lastAutoFocusedKeyRef.current === routeKey) return undefined
+    lastAutoFocusedKeyRef.current = routeKey
+
+    const rafId = requestAnimationFrame(() => {
+      const behavior =
+        isLiteMode ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'auto'
+          : 'smooth'
+      workspaceRef.current?.scrollIntoView({ behavior, block: 'start' })
+    })
+
+    return () => cancelAnimationFrame(rafId)
+  }, [activeRoutePlan, viewMode, isLiteMode])
 
   const counts = useMemo(() => {
     return scopedRows.reduce(
@@ -316,10 +416,28 @@ export default function StreetFloodPage({
     setSortOverride(null)
   }
 
+  const handleFocusEndpointCard = (role) => {
+    if (role !== 'origin' && role !== 'dest') return
+    const focusKey = role === 'origin' ? 'start' : 'end'
+    setActiveEndpointFocus(focusKey)
+    requestAnimationFrame(() => {
+      const targetEl =
+        role === 'origin' ? startCardRef.current : endCardRef.current
+      if (!targetEl) return
+      const behavior =
+        isLiteMode ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'auto'
+          : 'smooth'
+      targetEl.scrollIntoView({ behavior, block: 'center' })
+    })
+  }
+
   const handleFocusCoords = (lat, lng, idKey, role) => {
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
     setViewMode((prev) => (prev === 'list' ? 'split' : prev))
     setFocusedTarget({ lat, lng, role, key: `${idKey}-${Date.now()}` })
+    handleFocusEndpointCard(role)
   }
 
   const handleFitRoute = () => {
@@ -740,6 +858,23 @@ export default function StreetFloodPage({
                   </div>
 
                   <div className="detour-eta-chips">
+                    <span
+                      className={`detour-eta-chip detour-traffic-chip traffic-${routeTraffic.level}`}
+                    >
+                      <span className="traffic-dot" aria-hidden="true" />
+                      <span>
+                        {t(lang, 'trafficForecastLabel')}:{' '}
+                        {translateTrafficLevel(lang, routeTraffic.level)}
+                        {routeTraffic.nextHourLevel !== routeTraffic.level
+                          ? ` · ${t(lang, 'trafficNextHour', {
+                              tier: translateTrafficLevel(
+                                lang,
+                                routeTraffic.nextHourLevel
+                              ),
+                            })}`
+                          : ''}
+                      </span>
+                    </span>
                     <span className="detour-eta-chip">
                       {t(lang, 'directEta', {
                         mins: activeRoutePlan.directEtaMins,
@@ -947,7 +1082,10 @@ export default function StreetFloodPage({
               </div>
 
               {/* Interactive Map + Responsive Street Table */}
-              <div className={`flood-split-layout mode-${viewMode}`}>
+              <div
+                ref={workspaceRef}
+                className={`flood-split-layout mode-${viewMode}`}
+              >
                 {viewMode !== 'list' && (
                   <div className="flood-map-pane">
                     <FloodMapPanel
@@ -956,6 +1094,7 @@ export default function StreetFloodPage({
                       route={route}
                       routePlan={activeRoutePlan}
                       onUpdateRoute={onUpdateRoute}
+                      onFocusEndpointRole={handleFocusEndpointCard}
                       hydrology={liveHydrology}
                       resolvedTheme={resolvedTheme}
                       lang={lang}
@@ -982,7 +1121,8 @@ export default function StreetFloodPage({
                             '--label-4': `"${t(lang, 'colForVehicle', {
                               name: vehicle.name,
                             })}"`,
-                            '--label-5': `"${t(lang, 'colAdvisory')}"`,
+                            '--label-5': `"${t(lang, 'colTraffic')}"`,
+                            '--label-6': `"${t(lang, 'colAdvisory')}"`,
                           }}
                         >
                           <caption id={captionId} className="visually-hidden">
@@ -1001,6 +1141,7 @@ export default function StreetFloodPage({
                                   name: vehicle.name,
                                 })}
                               </th>
+                              <th scope="col">{t(lang, 'colTraffic')}</th>
                               <th scope="col">{t(lang, 'colAdvisory')}</th>
                             </tr>
                           </thead>
@@ -1010,15 +1151,69 @@ export default function StreetFloodPage({
                                 100,
                                 Math.round((row.waterDepthCm / MAX_GAUGE_CM) * 100)
                               )
+                              const isStartRow =
+                                row.id === routeEndpointRowIds.startId
+                              const isEndRow =
+                                row.id === routeEndpointRowIds.endId
+                              const endpointRole =
+                                isStartRow && isEndRow
+                                  ? 'both'
+                                  : isStartRow
+                                    ? 'start'
+                                    : isEndRow
+                                      ? 'end'
+                                      : null
+                              const isFocusedRow =
+                                endpointRole &&
+                                (activeEndpointFocus === endpointRole ||
+                                  (activeEndpointFocus &&
+                                    endpointRole === 'both'))
+                              const rowClassName = [
+                                row.onRoute ? 'is-on-route-row' : '',
+                                endpointRole === 'start' ? 'is-start-card' : '',
+                                endpointRole === 'end' ? 'is-end-card' : '',
+                                endpointRole === 'both' ? 'is-both-card' : '',
+                                isFocusedRow ? 'is-focused-card' : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' ')
+
                               return (
                                 <tr
                                   key={row.id}
-                                  className={
-                                    row.onRoute ? 'is-on-route-row' : ''
-                                  }
+                                  ref={(el) => {
+                                    if (
+                                      endpointRole === 'start' ||
+                                      endpointRole === 'both'
+                                    ) {
+                                      startCardRef.current = el
+                                    }
+                                    if (
+                                      endpointRole === 'end' ||
+                                      endpointRole === 'both'
+                                    ) {
+                                      endCardRef.current = el
+                                    }
+                                  }}
+                                  className={rowClassName}
                                 >
                                   <th scope="row" className="street-row-header">
                                     <div className="street-title-line">
+                                      {endpointRole === 'start' && (
+                                        <span className="endpoint-card-badge is-start">
+                                          {t(lang, 'cardBadgeStart')}
+                                        </span>
+                                      )}
+                                      {endpointRole === 'end' && (
+                                        <span className="endpoint-card-badge is-end">
+                                          {t(lang, 'cardBadgeEnd')}
+                                        </span>
+                                      )}
+                                      {endpointRole === 'both' && (
+                                        <span className="endpoint-card-badge is-both">
+                                          {t(lang, 'cardBadgeBoth')}
+                                        </span>
+                                      )}
                                       <span className="street-node-code">
                                         {row.nodeCode}
                                       </span>
@@ -1127,6 +1322,34 @@ export default function StreetFloodPage({
                                     <span className="passability-detail">
                                       {row.passability.detail}
                                     </span>
+                                  </td>
+
+                                  <td className="traffic-cell">
+                                    <span
+                                      className={`traffic-badge traffic-${row.traffic.level}`}
+                                    >
+                                      <span
+                                        className="traffic-dot"
+                                        aria-hidden="true"
+                                      />
+                                      <span>
+                                        {translateTrafficLevel(
+                                          lang,
+                                          row.traffic.level
+                                        )}
+                                      </span>
+                                    </span>
+                                    {row.traffic.nextHourLevel !==
+                                      row.traffic.level && (
+                                      <span className="traffic-forecast-next">
+                                        {t(lang, 'trafficNextHour', {
+                                          tier: translateTrafficLevel(
+                                            lang,
+                                            row.traffic.nextHourLevel
+                                          ),
+                                        })}
+                                      </span>
+                                    )}
                                   </td>
 
                                   <td className="advisory-cell">
