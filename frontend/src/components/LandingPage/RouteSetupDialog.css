@@ -205,8 +205,9 @@
     display: flex;
     flex-direction: column;
     border: 1px solid var(--border-hover);
-    border-radius: var(--radius-xs);
+    border-radius: 6px;
     background: var(--surface-solid);
+    box-shadow: 0 8px 20px rgb(0 0 0 / 0.1);
     overflow: hidden;
   }
 
@@ -214,13 +215,12 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.55rem 0.8rem;
+    gap: 0.65rem;
+    padding: 0.58rem 0.82rem;
     border: none;
     border-block-end: 1px solid var(--border-hairline);
     background: transparent;
     color: var(--ink-primary);
-    font-size: 0.85rem;
     text-align: start;
     cursor: pointer;
 
@@ -228,16 +228,43 @@
       border-block-end: none;
     }
 
-    &:hover {
+    &:hover,
+    &.is-active {
       background: var(--surface-hover);
     }
   }
 
+  .route-suggestion-main {
+    display: flex;
+    flex-direction: column;
+    gap: 0.08rem;
+    min-inline-size: 0;
+    flex: 1 1 auto;
+  }
+
+  .suggestion-primary {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .suggestion-secondary {
+    font-size: 0.74rem;
+    color: var(--ink-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .suggestion-source {
     font-family: var(--font-mono);
-    font-size: 0.65rem;
+    font-size: 0.62rem;
     text-transform: uppercase;
     color: var(--ink-muted);
+    flex-shrink: 0;
   }
 
   .route-geo-status {

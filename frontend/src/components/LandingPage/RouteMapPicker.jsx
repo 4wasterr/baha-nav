@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import {
+  resolvePickedPlaceCoords,
   reverseGeocodeCoords,
   searchPlacesMetroManila,
 } from '../FloodLevels/detourRouting'
@@ -247,7 +248,7 @@ export default function RouteMapPicker({
     clearTimeout(searchTimerRef.current)
     searchAbortRef.current?.abort()
 
-    if (val.trim().length < 3) {
+    if (val.trim().length < 2) {
       setJumpResults([])
       return
     }
@@ -255,18 +256,29 @@ export default function RouteMapPicker({
     searchTimerRef.current = setTimeout(async () => {
       const controller = new AbortController()
       searchAbortRef.current = controller
-      const results = await searchPlacesMetroManila(val, controller.signal)
+      const c = mapRef.current?.getCenter()
+      const biasCoords = c ? { lat: c.lat, lng: c.lng } : pickedCoords
+      const results = await searchPlacesMetroManila(val, controller.signal, {
+        biasCoords,
+        limit: 5,
+      })
       if (!controller.signal.aborted) {
-        setJumpResults(results)
+        setJumpResults(results.slice(0, 5))
       }
-    }, 300)
+    }, 220)
   }
 
-  const handleSelectJumpResult = (item) => {
+  const handleSelectJumpResult = async (item) => {
     setJumpQuery(item.label)
     setJumpResults([])
     setPickedLabel(item.label)
     setStatusNote('')
+
+    const resolved = await resolvePickedPlaceCoords(item)
+    const lat = resolved?.lat ?? item.lat
+    const lng = resolved?.lng ?? item.lng
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
+
     const map = mapRef.current
     if (!map) return
     if (accuracyCircleRef.current) {
@@ -276,7 +288,7 @@ export default function RouteMapPicker({
     const animate =
       !isLiteMode &&
       !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    map.setView([item.lat, item.lng], 17, { animate })
+    map.setView([lat, lng], 17, { animate })
   }
 
   const handlePickerGps = async () => {
@@ -391,12 +403,18 @@ export default function RouteMapPicker({
           <div className="rmp-jump-results" role="list">
             {jumpResults.map((item) => (
               <button
-                key={`${item.label}-${item.lat}-${item.lng}`}
+                key={`${item.label}-${item.placeId || `${item.lat}-${item.lng}`}`}
                 type="button"
                 className="rmp-jump-item"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => handleSelectJumpResult(item)}
               >
-                <span>{item.label}</span>
+                <span className="rmp-jump-primary">
+                  {item.primary || item.label}
+                </span>
+                {item.secondary && (
+                  <span className="rmp-jump-secondary">{item.secondary}</span>
+                )}
               </button>
             ))}
           </div>

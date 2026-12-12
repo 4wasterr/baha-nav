@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useId, useRef, useState } from 'react'
 import { SpatialUiIcon } from './VehicleIcon'
 import {
+  resolvePickedPlaceCoords,
   reverseGeocodeCoords,
   searchPlacesMetroManila,
 } from '../FloodLevels/detourRouting'
@@ -39,6 +40,8 @@ export default function RouteSetupDialog({
   )
   const [originSuggestions, setOriginSuggestions] = useState([])
   const [destSuggestions, setDestSuggestions] = useState([])
+  const [activeOriginIdx, setActiveOriginIdx] = useState(-1)
+  const [activeDestIdx, setActiveDestIdx] = useState(-1)
   const [originTouched, setOriginTouched] = useState(false)
   const [destTouched, setDestTouched] = useState(false)
   const [originError, setOriginError] = useState('')
@@ -211,6 +214,7 @@ export default function RouteSetupDialog({
     setOriginAccuracyM(null)
     setOriginIsCoarse(false)
     setGeoStatus('')
+    setActiveOriginIdx(-1)
     if (originError) {
       setOriginError(validateOrigin(val))
     }
@@ -220,15 +224,19 @@ export default function RouteSetupDialog({
 
     clearTimeout(originTimerRef.current)
     originSearchAbortRef.current?.abort()
-    if (val.trim().length >= 3) {
+    if (val.trim().length >= 2) {
       originTimerRef.current = setTimeout(async () => {
         const controller = new AbortController()
         originSearchAbortRef.current = controller
-        const results = await searchPlacesMetroManila(val, controller.signal)
+        const results = await searchPlacesMetroManila(val, controller.signal, {
+          biasCoords: destCoords,
+          limit: 5,
+        })
         if (!controller.signal.aborted) {
-          setOriginSuggestions(results)
+          setOriginSuggestions(results.slice(0, 5))
+          setActiveOriginIdx(-1)
         }
-      }, 320)
+      }, 220)
     } else {
       setOriginSuggestions([])
     }
@@ -238,40 +246,65 @@ export default function RouteSetupDialog({
     const val = e.target.value
     setDestination(val)
     setDestCoords(null)
+    setActiveDestIdx(-1)
     if (destError) {
       setDestError(validateDestination(val, origin))
     }
 
     clearTimeout(destTimerRef.current)
     destSearchAbortRef.current?.abort()
-    if (val.trim().length >= 3) {
+    if (val.trim().length >= 2) {
       destTimerRef.current = setTimeout(async () => {
         const controller = new AbortController()
         destSearchAbortRef.current = controller
-        const results = await searchPlacesMetroManila(val, controller.signal)
+        const results = await searchPlacesMetroManila(val, controller.signal, {
+          biasCoords: originCoords,
+          limit: 5,
+        })
         if (!controller.signal.aborted) {
-          setDestSuggestions(results)
+          setDestSuggestions(results.slice(0, 5))
+          setActiveDestIdx(-1)
         }
-      }, 320)
+      }, 220)
     } else {
       setDestSuggestions([])
     }
   }
 
-  const handlePickOriginSuggestion = (item) => {
+  const handlePickOriginSuggestion = async (item) => {
     setOrigin(item.label)
-    setOriginCoords({ lat: item.lat, lng: item.lng })
+    setOriginSuggestions([])
+    setActiveOriginIdx(-1)
     setOriginAccuracyM(null)
     setOriginIsCoarse(false)
-    setOriginSuggestions([])
     setOriginError('')
+
+    const resolved = await resolvePickedPlaceCoords(item)
+    if (resolved) {
+      setOriginCoords({ lat: resolved.lat, lng: resolved.lng })
+      setGeoStatus(
+        `Pinned: ${resolved.lat.toFixed(5)}, ${resolved.lng.toFixed(5)}`
+      )
+    }
   }
 
-  const handlePickDestSuggestion = (item) => {
+  const handlePickDestSuggestion = async (item) => {
     setDestination(item.label)
-    setDestCoords({ lat: item.lat, lng: item.lng })
     setDestSuggestions([])
+    setActiveDestIdx(-1)
     setDestError('')
+
+    const resolved = await resolvePickedPlaceCoords(item)
+    if (resolved) {
+      setDestCoords({ lat: resolved.lat, lng: resolved.lng })
+    }
+  }
+
+  const formatSourceLabel = (source) => {
+    if (source === 'google') return 'Google'
+    if (source === 'maps') return 'Maps'
+    if (source === 'osm') return 'OSM'
+    return 'NCR'
   }
 
   const handleUseGps = async () => {
@@ -571,12 +604,31 @@ export default function RouteSetupDialog({
                   value={origin}
                   onChange={handleOriginChange}
                   onKeyDown={(e) => {
-                    if (e.key === 'Escape' && originSuggestions.length > 0) {
+                    if (originSuggestions.length === 0) return
+                    if (e.key === 'ArrowDown') {
+                      e.preventDefault()
+                      setActiveOriginIdx(
+                        (prev) => (prev + 1) % originSuggestions.length
+                      )
+                    } else if (e.key === 'ArrowUp') {
+                      e.preventDefault()
+                      setActiveOriginIdx((prev) =>
+                        prev <= 0 ? originSuggestions.length - 1 : prev - 1
+                      )
+                    } else if (e.key === 'Enter' && activeOriginIdx >= 0) {
+                      e.preventDefault()
+                      handlePickOriginSuggestion(
+                        originSuggestions[activeOriginIdx]
+                      )
+                    } else if (e.key === 'Escape') {
                       e.stopPropagation()
                       setOriginSuggestions([])
+                      setActiveOriginIdx(-1)
                     }
                   }}
                   onBlur={() => {
+                    setOriginSuggestions([])
+                    setActiveOriginIdx(-1)
                     if (originTouched || origin.trim()) {
                       setOriginTouched(true)
                       setOriginError(validateOrigin(origin))
@@ -595,16 +647,32 @@ export default function RouteSetupDialog({
                 />
               </div>
               {originSuggestions.length > 0 && (
-                <div className="route-suggestions-box" role="list">
-                  {originSuggestions.map((item) => (
+                <div className="route-suggestions-box" role="listbox">
+                  {originSuggestions.map((item, idx) => (
                     <button
-                      key={`${item.label}-${item.lat}-${item.lng}`}
+                      key={`${item.label}-${item.placeId || `${item.lat}-${item.lng}`}`}
                       type="button"
-                      className="route-suggestion-item"
+                      role="option"
+                      aria-selected={idx === activeOriginIdx}
+                      className={`route-suggestion-item ${
+                        idx === activeOriginIdx ? 'is-active' : ''
+                      }`}
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => handlePickOriginSuggestion(item)}
                     >
-                      <span>{item.label}</span>
-                      <span className="suggestion-source">{item.source}</span>
+                      <span className="route-suggestion-main">
+                        <span className="suggestion-primary">
+                          {item.primary || item.label}
+                        </span>
+                        {item.secondary && (
+                          <span className="suggestion-secondary">
+                            {item.secondary}
+                          </span>
+                        )}
+                      </span>
+                      <span className="suggestion-source">
+                        {formatSourceLabel(item.source)}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -663,12 +731,29 @@ export default function RouteSetupDialog({
                   value={destination}
                   onChange={handleDestinationChange}
                   onKeyDown={(e) => {
-                    if (e.key === 'Escape' && destSuggestions.length > 0) {
+                    if (destSuggestions.length === 0) return
+                    if (e.key === 'ArrowDown') {
+                      e.preventDefault()
+                      setActiveDestIdx(
+                        (prev) => (prev + 1) % destSuggestions.length
+                      )
+                    } else if (e.key === 'ArrowUp') {
+                      e.preventDefault()
+                      setActiveDestIdx((prev) =>
+                        prev <= 0 ? destSuggestions.length - 1 : prev - 1
+                      )
+                    } else if (e.key === 'Enter' && activeDestIdx >= 0) {
+                      e.preventDefault()
+                      handlePickDestSuggestion(destSuggestions[activeDestIdx])
+                    } else if (e.key === 'Escape') {
                       e.stopPropagation()
                       setDestSuggestions([])
+                      setActiveDestIdx(-1)
                     }
                   }}
                   onBlur={() => {
+                    setDestSuggestions([])
+                    setActiveDestIdx(-1)
                     if (destTouched || destination.trim()) {
                       setDestTouched(true)
                       setDestError(validateDestination(destination, origin))
@@ -683,16 +768,32 @@ export default function RouteSetupDialog({
                 />
               </div>
               {destSuggestions.length > 0 && (
-                <div className="route-suggestions-box" role="list">
-                  {destSuggestions.map((item) => (
+                <div className="route-suggestions-box" role="listbox">
+                  {destSuggestions.map((item, idx) => (
                     <button
-                      key={`${item.label}-${item.lat}-${item.lng}`}
+                      key={`${item.label}-${item.placeId || `${item.lat}-${item.lng}`}`}
                       type="button"
-                      className="route-suggestion-item"
+                      role="option"
+                      aria-selected={idx === activeDestIdx}
+                      className={`route-suggestion-item ${
+                        idx === activeDestIdx ? 'is-active' : ''
+                      }`}
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => handlePickDestSuggestion(item)}
                     >
-                      <span>{item.label}</span>
-                      <span className="suggestion-source">{item.source}</span>
+                      <span className="route-suggestion-main">
+                        <span className="suggestion-primary">
+                          {item.primary || item.label}
+                        </span>
+                        {item.secondary && (
+                          <span className="suggestion-secondary">
+                            {item.secondary}
+                          </span>
+                        )}
+                      </span>
+                      <span className="suggestion-source">
+                        {formatSourceLabel(item.source)}
+                      </span>
                     </button>
                   ))}
                 </div>

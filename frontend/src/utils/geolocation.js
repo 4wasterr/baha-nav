@@ -1,16 +1,25 @@
+import { googleGeolocateNetwork, hasGoogleMapsKey } from './googleMapsClient'
+
 /**
  * Acquire the highest-accuracy GNSS/location reading possible within maxWaitMs.
  * Uses watchPosition with enableHighAccuracy: true to refine initial coarse
- * fixes down to GPS precision, falling back to coarse getCurrentPosition only
- * if high-accuracy hardware/fix is unavailable.
+ * fixes down to GPS precision, and checks Google Geolocation API (when enabled)
+ * whenever the browser only provides a coarse IP/Wi-Fi reading.
  */
 export function acquireAccuratePosition({
-  targetAccuracyM = 25,
-  maxWaitMs = 4500,
+  targetAccuracyM = 20,
+  maxWaitMs = 5000,
   signal,
 } = {}) {
   return new Promise((resolve, reject) => {
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+      if (hasGoogleMapsKey()) {
+        googleGeolocateNetwork(signal).then((gPos) => {
+          if (gPos) resolve(gPos)
+          else reject({ code: 'UNSUPPORTED' })
+        })
+        return
+      }
       reject({ code: 'UNSUPPORTED' })
       return
     }
@@ -49,11 +58,29 @@ export function acquireAccuratePosition({
       }
     }
 
-    const settleResolve = (result) => {
+    const finalizeWithBest = async (candidate) => {
       if (settled) return
       settled = true
       cleanup()
-      resolve(result)
+
+      if (candidate && !candidate.isCoarse) {
+        resolve(candidate)
+        return
+      }
+
+      if (hasGoogleMapsKey()) {
+        const gPos = await googleGeolocateNetwork(signal)
+        if (gPos && (!candidate || gPos.accuracy < candidate.accuracy)) {
+          resolve(gPos)
+          return
+        }
+      }
+
+      if (candidate) {
+        resolve(candidate)
+      } else {
+        reject({ code: 'UNAVAILABLE' })
+      }
     }
 
     const settleReject = (err) => {
@@ -73,17 +100,26 @@ export function acquireAccuratePosition({
 
     const tryCoarseFallback = () => {
       if (bestReading) {
-        settleResolve(bestReading)
+        finalizeWithBest(bestReading)
         return
       }
       navigator.geolocation.getCurrentPosition(
-        (pos) => settleResolve(toResult(pos)),
-        (err) => {
+        (pos) => finalizeWithBest(toResult(pos)),
+        async (err) => {
           if (err?.code === 1) {
             settleReject({ code: 'PERMISSION_DENIED' })
-          } else {
-            settleReject({ code: 'UNAVAILABLE' })
+            return
           }
+          if (hasGoogleMapsKey()) {
+            const gPos = await googleGeolocateNetwork(signal)
+            if (gPos) {
+              settled = true
+              cleanup()
+              resolve(gPos)
+              return
+            }
+          }
+          settleReject({ code: 'UNAVAILABLE' })
         },
         { enableHighAccuracy: false, maximumAge: 30000, timeout: 6000 }
       )
@@ -91,18 +127,26 @@ export function acquireAccuratePosition({
 
     waitTimer = window.setTimeout(() => {
       if (bestReading) {
-        settleResolve(bestReading)
+        finalizeWithBest(bestReading)
       } else {
         cleanup()
-        // If no high-accuracy fix arrived in time, attempt single coarse fix
         navigator.geolocation.getCurrentPosition(
-          (pos) => settleResolve(toResult(pos)),
-          (err) => {
+          (pos) => finalizeWithBest(toResult(pos)),
+          async (err) => {
             if (err?.code === 1) {
               settleReject({ code: 'PERMISSION_DENIED' })
-            } else {
-              settleReject({ code: 'TIMEOUT' })
+              return
             }
+            if (hasGoogleMapsKey()) {
+              const gPos = await googleGeolocateNetwork(signal)
+              if (gPos) {
+                settled = true
+                cleanup()
+                resolve(gPos)
+                return
+              }
+            }
+            settleReject({ code: 'TIMEOUT' })
           },
           { enableHighAccuracy: false, maximumAge: 30000, timeout: 5000 }
         )
@@ -116,7 +160,7 @@ export function acquireAccuratePosition({
           bestReading = reading
         }
         if (reading.accuracy > 0 && reading.accuracy <= targetAccuracyM) {
-          settleResolve(reading)
+          finalizeWithBest(reading)
         }
       },
       (error) => {
@@ -125,7 +169,7 @@ export function acquireAccuratePosition({
           return
         }
         if (bestReading) {
-          settleResolve(bestReading)
+          finalizeWithBest(bestReading)
         } else {
           tryCoarseFallback()
         }

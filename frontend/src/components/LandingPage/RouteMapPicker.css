@@ -82,6 +82,9 @@
   }
 
   .rmp-jump-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.08rem;
     padding: 0.55rem 0.8rem;
     border: none;
     border-block-end: 1px solid var(--border-hairline);
@@ -98,6 +101,16 @@
     &:hover {
       background: var(--surface-hover);
     }
+  }
+
+  .rmp-jump-primary {
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+
+  .rmp-jump-secondary {
+    font-size: 0.72rem;
+    color: var(--ink-secondary);
   }
 
   .rmp-map-stage {

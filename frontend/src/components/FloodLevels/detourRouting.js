@@ -1,4 +1,10 @@
 import { STREET_FLOOD_DATA, evaluatePassability } from './streetFloodData'
+import {
+  googleAutocompleteMetroManila,
+  googleResolvePlaceCoords,
+  googleReverseGeocode,
+  hasGoogleMapsKey,
+} from '../../utils/googleMapsClient'
 
 const NCR_CENTER = { lat: 14.5995, lng: 121.012 }
 
@@ -332,108 +338,273 @@ function formatNominatimLabel(address, displayName) {
   return ''
 }
 
-export async function searchPlacesMetroManila(query, signal) {
+function isInsideNcrBounds(lat, lng) {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= 14.28 &&
+    lat <= 14.88 &&
+    lng >= 120.82 &&
+    lng <= 121.28
+  )
+}
+
+function cleanArcGisSecondary(raw) {
+  return String(raw || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(
+      (s) =>
+        s &&
+        !/^national capital region$/i.test(s) &&
+        !/^metro manila$/i.test(s) &&
+        !/^phl$/i.test(s) &&
+        !/^philippines$/i.test(s)
+    )
+    .join(', ')
+}
+
+function formatArcGisCandidate(cand) {
+  const lat = Number(cand?.location?.y)
+  const lng = Number(cand?.location?.x)
+  if (!isInsideNcrBounds(lat, lng)) return null
+
+  const attrs = cand?.attributes || {}
+  const placeName = String(attrs.PlaceName || '').trim()
+  const matchAddr = String(attrs.Match_addr || cand?.address || '').trim()
+  const placeAddr = String(attrs.Place_addr || '').trim()
+
+  let primary = placeName
+  let secondary = ''
+
+  if (primary) {
+    secondary = cleanArcGisSecondary(placeAddr || matchAddr)
+  } else if (matchAddr) {
+    const parts = matchAddr.split(',').map((s) => s.trim()).filter(Boolean)
+    primary = parts[0] || ''
+    secondary = cleanArcGisSecondary(parts.slice(1).join(', '))
+  }
+
+  if (!primary) return null
+  const label = secondary ? `${primary}, ${secondary}` : primary
+  return {
+    primary,
+    secondary,
+    label,
+    lat,
+    lng,
+    source: 'maps',
+  }
+}
+
+function formatArcGisReverse(addr) {
+  if (!addr || typeof addr !== 'object') return ''
+  const primary =
+    String(addr.PlaceName || '').trim() ||
+    String(addr.Address || '').trim() ||
+    String(addr.ShortLabel || '').trim()
+  const barangay = String(addr.Neighborhood || addr.District || '').trim()
+  const city = String(addr.City || addr.Subregion || '').trim()
+
+  const parts = Array.from(
+    new Set([primary, barangay, city].filter(Boolean))
+  )
+  return parts.join(', ')
+}
+
+export async function resolvePickedPlaceCoords(item) {
+  if (!item) return null
+  if (Number.isFinite(item.lat) && Number.isFinite(item.lng)) {
+    return { lat: item.lat, lng: item.lng, label: item.label || '' }
+  }
+  if (item.placeId) {
+    const resolved = await googleResolvePlaceCoords(item.placeId)
+    if (resolved) return resolved
+  }
+  return null
+}
+
+export async function searchPlacesMetroManila(
+  query,
+  signal,
+  { biasCoords = null, limit = 5 } = {}
+) {
   const clean = query.trim()
   if (clean.length < 2) return []
 
-  const lower = clean.toLowerCase()
+  const maxResults = Math.min(Math.max(1, limit), 5)
+  const bias =
+    biasCoords &&
+    Number.isFinite(biasCoords.lat) &&
+    Number.isFinite(biasCoords.lng)
+      ? biasCoords
+      : NCR_CENTER
 
+  // Tier 1: Native Google Maps Places Autocomplete (when VITE_GOOGLE_MAPS_API_KEY is configured)
+  if (hasGoogleMapsKey()) {
+    const googleResults = await googleAutocompleteMetroManila(clean, {
+      biasCoords: bias,
+      limit: maxResults,
+    })
+    if (signal?.aborted) return []
+    if (googleResults.length > 0) {
+      return googleResults.slice(0, maxResults)
+    }
+  }
+
+  const lower = clean.toLowerCase()
   const localMatches = STREET_FLOOD_DATA.filter(
     (c) =>
       c.street.toLowerCase().includes(lower) ||
       c.area.toLowerCase().includes(lower) ||
       c.segment.toLowerCase().includes(lower)
   ).map((c) => ({
+    primary: c.street,
+    secondary: c.area,
     label: `${c.street}, ${c.area}`,
     lat: c.lat,
     lng: c.lng,
     source: 'corridor',
   }))
 
-  let onlinePlaces = []
-
-  // Primary: OpenStreetMap Nominatim bounded to Metro Manila
-  try {
-    const nominatimSignal = signal
-      ? AbortSignal.any([signal, AbortSignal.timeout(4500)])
-      : AbortSignal.timeout(4500)
-    const nominatimUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(
+  // Tier 2: Parallel zero-key rooftop + prefix predictions (ArcGIS World + Location-biased Photon)
+  const arcGisPromise = (async () => {
+    const arcSignal = signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(3500)])
+      : AbortSignal.timeout(3500)
+    const arcUrl = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&SingleLine=${encodeURIComponent(
       clean
-    )}&countrycodes=ph&viewbox=120.85,14.85,121.25,14.30&bounded=1&addressdetails=1&limit=6&accept-language=en`
-    const res = await fetch(nominatimUrl, { signal: nominatimSignal })
-    if (res.ok) {
-      const items = await res.json()
-      if (Array.isArray(items)) {
-        onlinePlaces = items
-          .map((item) => {
-            const lat = parseFloat(item?.lat)
-            const lng = parseFloat(item?.lon)
-            if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null
-            const label = formatNominatimLabel(item.address, item.display_name)
-            if (!label) return null
-            return { label, lat, lng, source: 'osm' }
-          })
-          .filter(Boolean)
-      }
-    }
-  } catch {
-    if (signal?.aborted) return []
-  }
+    )}&countryCode=PHL&searchExtent=120.85,14.30,121.25,14.85&location=${bias.lng},${bias.lat}&maxLocations=5&outFields=PlaceName,Place_addr,Match_addr,Addr_type`
+    const res = await fetch(arcUrl, { signal: arcSignal })
+    if (!res.ok) return []
+    const json = await res.json()
+    const candidates = Array.isArray(json?.candidates) ? json.candidates : []
+    return candidates
+      .filter((c) => Number(c?.score ?? 0) >= 65)
+      .map(formatArcGisCandidate)
+      .filter(Boolean)
+  })()
 
-  // Fallback: Photon if Nominatim fails or returns zero results
+  const photonPromise = (async () => {
+    const photonSignal = signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(3500)])
+      : AbortSignal.timeout(3500)
+    const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(
+      clean
+    )}&lat=${bias.lat}&lon=${bias.lng}&bbox=120.85,14.30,121.25,14.85&limit=5`
+    const res = await fetch(url, { signal: photonSignal })
+    if (!res.ok) return []
+    const json = await res.json()
+    const features = Array.isArray(json?.features) ? json.features : []
+    return features
+      .map((f) => {
+        const coords = f?.geometry?.coordinates
+        const props = f?.properties || {}
+        if (!Array.isArray(coords) || coords.length < 2) return null
+        const lat = coords[1]
+        const lng = coords[0]
+        if (!isInsideNcrBounds(lat, lng)) return null
+        const primary = String(props.name || props.street || '').trim()
+        if (!primary) return null
+        const secondaryParts = Array.from(
+          new Set(
+            [
+              props.name && props.street !== props.name ? props.street : '',
+              props.district,
+              props.city,
+            ]
+              .map((s) => String(s || '').trim())
+              .filter(Boolean)
+          )
+        )
+        const secondary = secondaryParts.join(', ')
+        const label = secondary ? `${primary}, ${secondary}` : primary
+        return {
+          primary,
+          secondary,
+          label,
+          lat,
+          lng,
+          source: 'osm',
+        }
+      })
+      .filter(Boolean)
+  })()
+
+  const [arcOutcome, photonOutcome] = await Promise.allSettled([
+    arcGisPromise,
+    photonPromise,
+  ])
+
+  if (signal?.aborted) return []
+
+  const arcPlaces = arcOutcome.status === 'fulfilled' ? arcOutcome.value : []
+  const photonPlaces =
+    photonOutcome.status === 'fulfilled' ? photonOutcome.value : []
+
+  let onlinePlaces = [...arcPlaces, ...photonPlaces]
+
+  // Tier 3: Nominatim fallback only if ArcGIS + Photon both returned 0 results
   if (onlinePlaces.length === 0) {
     try {
-      const photonSignal = signal
-        ? AbortSignal.any([signal, AbortSignal.timeout(4000)])
-        : AbortSignal.timeout(4000)
-      const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(
+      const nominatimSignal = signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(3500)])
+        : AbortSignal.timeout(3500)
+      const nominatimUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(
         clean
-      )}&bbox=120.85,14.35,121.20,14.80&limit=6`
-      const res = await fetch(url, { signal: photonSignal })
+      )}&countrycodes=ph&viewbox=120.85,14.85,121.25,14.30&bounded=1&addressdetails=1&limit=5&accept-language=en`
+      const res = await fetch(nominatimUrl, { signal: nominatimSignal })
       if (res.ok) {
-        const json = await res.json()
-        const features = Array.isArray(json?.features) ? json.features : []
-        onlinePlaces = features
-          .map((f) => {
-            const coords = f?.geometry?.coordinates
-            const props = f?.properties || {}
-            if (!Array.isArray(coords) || coords.length < 2) return null
-            const parts = [
-              props.name,
-              props.street,
-              props.district || props.city || props.state,
-            ].filter(Boolean)
-            const label = Array.from(new Set(parts)).join(', ')
-            if (!label) return null
-            return {
-              label,
-              lat: coords[1],
-              lng: coords[0],
-              source: 'photon',
-            }
-          })
-          .filter(Boolean)
+        const items = await res.json()
+        if (Array.isArray(items)) {
+          onlinePlaces = items
+            .map((item) => {
+              const lat = parseFloat(item?.lat)
+              const lng = parseFloat(item?.lon)
+              if (!isInsideNcrBounds(lat, lng)) return null
+              const label = formatNominatimLabel(item.address, item.display_name)
+              if (!label) return null
+              const [primary, ...rest] = label.split(',').map((s) => s.trim())
+              return {
+                primary,
+                secondary: rest.join(', '),
+                label,
+                lat,
+                lng,
+                source: 'osm',
+              }
+            })
+            .filter(Boolean)
+        }
       }
     } catch {
       if (signal?.aborted) return []
     }
   }
 
-  // Prefer live street/barangay results; merge local corridors only as secondary fill
-  const merged =
-    onlinePlaces.length >= 2
-      ? onlinePlaces
-      : [...onlinePlaces, ...localMatches]
+  const merged = onlinePlaces.length > 0 ? onlinePlaces : localMatches
 
-  const seen = new Set()
-  return merged
-    .filter((item) => {
-      const key = item.label.toLowerCase()
-      if (seen.has(key)) return false
-      seen.add(key)
-      return true
+  const deduped = []
+  for (const item of merged) {
+    const dup = deduped.some((existing) => {
+      if (existing.label.toLowerCase() === item.label.toLowerCase()) return true
+      if (
+        existing.primary.toLowerCase() === item.primary.toLowerCase() &&
+        Number.isFinite(existing.lat) &&
+        Number.isFinite(item.lat) &&
+        haversineKm(existing, item) < 0.08
+      ) {
+        return true
+      }
+      return false
     })
-    .slice(0, 6)
+    if (!dup) {
+      deduped.push(item)
+      if (deduped.length >= maxResults) break
+    }
+  }
+
+  return deduped
 }
 
 export async function reverseGeocodeCoords(lat, lng, signal) {
@@ -446,11 +617,36 @@ export async function reverseGeocodeCoords(lat, lng, signal) {
       ? `Near ${nearest.street}, ${nearest.area}`
       : `Location (${lat.toFixed(5)}, ${lng.toFixed(5)})`
 
-  // Primary: OpenStreetMap Nominatim reverse (zoom=18 for street/barangay precision)
+  // Tier 1: Google Maps Geocoder (when VITE_GOOGLE_MAPS_API_KEY is set)
+  if (hasGoogleMapsKey()) {
+    const gLabel = await googleReverseGeocode(lat, lng)
+    if (signal?.aborted) return fallbackLabel
+    if (gLabel) return gLabel
+  }
+
+  // Tier 2: ArcGIS World Reverse Geocode (rooftop/street/POI)
+  try {
+    const arcSignal = signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(3500)])
+      : AbortSignal.timeout(3500)
+    const arcRes = await fetch(
+      `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&location=${lng},${lat}&langCode=en&featureTypes=PointAddress,StreetAddress,POI,StreetName`,
+      { signal: arcSignal }
+    )
+    if (arcRes.ok) {
+      const arcJson = await arcRes.json()
+      const arcLabel = formatArcGisReverse(arcJson?.address)
+      if (arcLabel) return arcLabel
+    }
+  } catch {
+    if (signal?.aborted) return fallbackLabel
+  }
+
+  // Tier 3: OpenStreetMap Nominatim reverse (zoom=18 for street/barangay precision)
   try {
     const nominatimSignal = signal
-      ? AbortSignal.any([signal, AbortSignal.timeout(4000)])
-      : AbortSignal.timeout(4000)
+      ? AbortSignal.any([signal, AbortSignal.timeout(3500)])
+      : AbortSignal.timeout(3500)
     const res = await fetch(
       `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=en`,
       { signal: nominatimSignal }
@@ -464,7 +660,7 @@ export async function reverseGeocodeCoords(lat, lng, signal) {
     if (signal?.aborted) return fallbackLabel
   }
 
-  // Fallback 1: Photon reverse
+  // Tier 4: Photon reverse
   try {
     const photonSignal = signal
       ? AbortSignal.any([signal, AbortSignal.timeout(3500)])
@@ -935,10 +1131,16 @@ export async function computeFloodAwareRoute({
         : Promise.resolve([]),
     ])
     if (originMatches[0]) {
-      originCoords = { lat: originMatches[0].lat, lng: originMatches[0].lng }
+      const resolvedOrigin = await resolvePickedPlaceCoords(originMatches[0])
+      if (resolvedOrigin) {
+        originCoords = { lat: resolvedOrigin.lat, lng: resolvedOrigin.lng }
+      }
     }
     if (destMatches[0]) {
-      destCoords = { lat: destMatches[0].lat, lng: destMatches[0].lng }
+      const resolvedDest = await resolvePickedPlaceCoords(destMatches[0])
+      if (resolvedDest) {
+        destCoords = { lat: resolvedDest.lat, lng: resolvedDest.lng }
+      }
     }
   }
 
